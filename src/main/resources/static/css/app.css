@@ -1,0 +1,16 @@
+:root{--navy:#0b1739;--blue:#2563eb;--purple:#7c3aed;--ink:#172033;--muted:#64748b;--surface:#f5f7fb}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Segoe UI,sans-serif;color:var(--ink);background:var(--surface)}
+.navbar{background:linear-gradient(90deg,var(--navy),#162b64)!important;box-shadow:0 8px 24px #0b173933}
+.navbar-brand{font-weight:800}.hero{min-height:520px;background:linear-gradient(135deg,#0b1739ee,#3429a1cc),url('/images/campus.svg') center/cover;color:white}
+.hero h1{font-size:clamp(2.5rem,6vw,5rem);letter-spacing:-.05em}.hero-card{background:#ffffff12;border:1px solid #ffffff30;border-radius:24px;padding:2rem;backdrop-filter:blur(12px)}
+.btn-primary{background:var(--blue);border:0}.btn-gradient{background:linear-gradient(135deg,var(--blue),var(--purple));border:0;color:white}.btn-gradient:hover{color:white;transform:translateY(-1px)}
+.card{border:0;border-radius:18px;box-shadow:0 8px 30px #1e293b12}.event-card{transition:.2s}.event-card:hover{transform:translateY(-4px);box-shadow:0 14px 38px #1e293b22}
+.badge-level{background:#ede9fe;color:#6d28d9}.badge-category{background:#dbeafe;color:#1d4ed8}.text-muted{color:var(--muted)!important}
+.auth-page{min-height:100vh;background:linear-gradient(135deg,#eef2ff,#faf5ff)}.auth-card{max-width:470px;margin:auto}
+.sidebar{min-height:calc(100vh - 56px);background:var(--navy);color:white}.sidebar a{color:#cbd5e1;text-decoration:none;display:block;padding:.75rem 1rem;border-radius:10px}
+.sidebar a:hover{background:#ffffff12;color:white}.stat{border-left:4px solid var(--blue)}.table-wrap{overflow-x:auto}
+.progress{height:10px}.empty-state{border:2px dashed #cbd5e1;border-radius:16px;padding:3rem;text-align:center}
+.poster-placeholder{height:170px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:white;display:grid;place-items:center;font-size:2.5rem}
+.form-control,.form-select{border-radius:10px;padding:.7rem .8rem}.nav-tabs .nav-link.active{border-top:3px solid var(--purple)}
+footer{background:var(--navy);color:#cbd5e1}
+@media(max-width:768px){.sidebar{min-height:auto}.hero{min-height:430px}.hero h1{font-size:2.7rem}}

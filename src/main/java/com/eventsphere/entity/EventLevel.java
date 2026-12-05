@@ -1,0 +1,5 @@
+package com.eventsphere.entity;
+public enum EventLevel {
+    DEPARTMENT, INTER_DEPARTMENT, INTRA_COLLEGE, INTER_COLLEGE,
+    UNIVERSITY, STATE, NATIONAL, INTERNATIONAL
+}

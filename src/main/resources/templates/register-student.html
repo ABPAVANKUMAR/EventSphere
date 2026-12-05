@@ -1,0 +1,144 @@
+
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments :: head('Student Registration')}"></head>
+
+<body class="auth-page">
+
+<nav th:replace="~{fragments :: nav}"></nav>
+
+<main class="container py-5">
+    <div class="card auth-card p-4">
+
+        <h2>Student Registration</h2>
+
+        <div th:if="${param.error}" class="alert alert-danger">
+            Registration could not be completed. Review the details and try again.
+        </div>
+        <form th:action="@{/register/student}" method="post" th:object="${registrationForm}">
+
+            <input type="hidden"
+                   th:name="${_csrf.parameterName}"
+                   th:value="${_csrf.token}"/>
+
+            <div th:if="${#fields.hasErrors('*')}" class="alert alert-danger">
+                <p th:each="error : ${#fields.errors('*')}" th:text="${error}"></p>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Full Name</label>
+                <input class="form-control" name="fullName" th:field="*{fullName}" required/>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Email</label>
+                <input class="form-control" type="email" name="email" th:field="*{email}" required/>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Password</label>
+                <input class="form-control" type="password"
+                       name="password" minlength="8" required/>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Institution / College</label>
+                <select class="form-select" id="institutionId"
+                        name="institutionId" th:field="*{institutionId}" required>
+                    <option value="">Select institution</option>
+
+                    <option th:each="i : ${institutions}"
+                            th:value="${i.id}"
+                            th:text="${i.name}">
+                    </option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Department</label>
+                <select class="form-select" id="departmentId"
+                        name="departmentId" th:field="*{departmentId}" required disabled>
+                    <option value="">Select institution first</option>
+
+                    <option th:each="d : ${departments}"
+                            th:value="${d.id}"
+                            th:text="${d.name}"
+                            th:attr="data-institution-id=${d.institution.id}">
+                    </option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Course / Program</label>
+                <input class="form-control" name="course" th:field="*{course}"
+                       placeholder="B.E. CSE"/>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Indian Phone Number</label>
+                <input class="form-control" name="phone" th:field="*{phone}"
+                       pattern="(?:\+91)?[6-9][0-9]{9}"
+                       placeholder="+91XXXXXXXXXX"/>
+            </div>
+
+            <button type="submit" class="btn btn-gradient w-100">
+                Create Account
+            </button>
+
+        </form>
+    </div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const institutionSelect = document.getElementById("institutionId");
+    const departmentSelect = document.getElementById("departmentId");
+
+    const allDepartments = Array.from(
+        departmentSelect.querySelectorAll("option[data-institution-id]")
+    );
+
+    function updateDepartments() {
+
+        const institutionId = institutionSelect.value;
+
+        departmentSelect.innerHTML = "";
+
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+
+        if (!institutionId) {
+            placeholder.textContent = "Select institution first";
+            departmentSelect.add(placeholder);
+            departmentSelect.disabled = true;
+            return;
+        }
+
+        placeholder.textContent = "Select department";
+        departmentSelect.add(placeholder);
+
+        let count = 0;
+
+        allDepartments.forEach(function (department) {
+            if (department.dataset.institutionId === institutionId) {
+                departmentSelect.add(department.cloneNode(true));
+                count++;
+            }
+        });
+
+        departmentSelect.disabled = count === 0;
+
+        if (count === 0) {
+            placeholder.textContent = "No departments available";
+        }
+    }
+
+    institutionSelect.addEventListener("change", updateDepartments);
+    updateDepartments();
+});
+</script>
+
+</body>
+</html>
