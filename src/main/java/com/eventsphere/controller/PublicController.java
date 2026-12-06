@@ -2,10 +2,12 @@
 package com.eventsphere.controller;
 
 import com.eventsphere.entity.*;
+import com.eventsphere.dto.OrganizerRegistrationForm;
 import com.eventsphere.dto.StudentRegistrationForm;
 import com.eventsphere.repository.*;
 import com.eventsphere.service.RegistrationService;
 import com.eventsphere.service.StudentRegistrationService;
+import com.eventsphere.service.OrganizerRegistrationService;
 import jakarta.validation.Valid;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.validation.BindingResult;
@@ -36,6 +38,7 @@ public class PublicController {
     private final NotificationRepository notifications;
     private final CertificateRepository certificateRepository;
     private final StudentRegistrationService studentRegistrationService;
+    private final OrganizerRegistrationService organizerRegistrationService;
 
     public PublicController(
             EventRepository events,
@@ -52,7 +55,8 @@ public class PublicController {
             MissionRepository missions,
             NotificationRepository notifications,
             CertificateRepository certificateRepository,
-            StudentRegistrationService studentRegistrationService) {
+            StudentRegistrationService studentRegistrationService,
+            OrganizerRegistrationService organizerRegistrationService) {
 
         this.events = events;
         this.institutions = institutions;
@@ -69,6 +73,7 @@ public class PublicController {
         this.notifications = notifications;
         this.certificateRepository = certificateRepository;
         this.studentRegistrationService = studentRegistrationService;
+        this.organizerRegistrationService = organizerRegistrationService;
     }
 
     @GetMapping("/")
@@ -159,53 +164,42 @@ public class PublicController {
 
     @GetMapping("/register/organizer")
     public String organizerReg(Model model) {
-        model.addAttribute("institutions", institutions.findAll());
-        model.addAttribute("departments", departments.findAll());
+        prepareOrganizerRegistration(model);
+        model.addAttribute("registrationForm", new OrganizerRegistrationForm());
         return "register-organizer";
     }
 
     @PostMapping("/register/organizer")
     public String registerOrganizer(
-            @RequestParam String fullName,
-            @RequestParam String email,
-            @RequestParam String password,
-            @RequestParam Long institutionId,
-            @RequestParam Long departmentId) {
-
-        if (users.findByEmail(email).isPresent()) {
-            return "redirect:/register/organizer?error=exists";
+            @Valid @ModelAttribute("registrationForm") OrganizerRegistrationForm form,
+            BindingResult bindingResult,
+            Model model) {
+        if (bindingResult.hasErrors()) {
+            form.setPassword("");
+            prepareOrganizerRegistration(model);
+            model.addAttribute("registrationErrors", bindingResult.getGlobalErrors().stream()
+                    .map(org.springframework.validation.ObjectError::getDefaultMessage).toList());
+            return "register-organizer";
         }
-
-        Institution institution = institutions.findById(institutionId)
-                .orElseThrow(() -> new IllegalArgumentException("Invalid institution"));
-
-        Department department = departments.findById(departmentId)
-                .orElseThrow(() -> new IllegalArgumentException("Invalid department"));
-
-        if (department.getInstitution() == null
-                || !institution.getId().equals(department.getInstitution().getId())) {
-            throw new IllegalArgumentException(
-                    "Department does not belong to the selected institution");
+        try {
+            organizerRegistrationService.register(form);
+            return "redirect:/login?registered";
+        } catch (IllegalArgumentException ex) {
+            bindingResult.reject("registration.invalid", ex.getMessage());
+        } catch (DataIntegrityViolationException ex) {
+            bindingResult.reject("registration.conflict",
+                    "The account could not be created. Check whether this email is already registered and try again.");
         }
+        form.setPassword("");
+        prepareOrganizerRegistration(model);
+        model.addAttribute("registrationErrors", bindingResult.getGlobalErrors().stream()
+                .map(org.springframework.validation.ObjectError::getDefaultMessage).toList());
+        return "register-organizer";
+    }
 
-        User user = new User();
-        user.setEmail(email);
-        user.setFullName(fullName);
-        user.setPassword(encoder.encode(password));
-        user.getRoles().add(roles.findByName("ORGANIZER").orElseThrow());
-        user.setInstitution(institution);
-
-        user = users.save(user);
-
-        OrganizerProfile profile = new OrganizerProfile();
-        profile.setUser(user);
-        profile.setInstitution(institution);
-        profile.setDepartment(department);
-        profile.setApproved(false);
-
-        organizers.save(profile);
-
-        return "redirect:/login?registered";
+    private void prepareOrganizerRegistration(Model model) {
+        model.addAttribute("institutions", institutions.findAll());
+        model.addAttribute("departments", departments.findAll());
     }
 
     // EVENT DISCOVERY

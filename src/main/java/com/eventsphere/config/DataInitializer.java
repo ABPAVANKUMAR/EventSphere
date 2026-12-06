@@ -37,7 +37,7 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
         if (users.count() > 0) return;
         for (String name : List.of("ADMIN","INSTITUTION_ADMIN","ORGANIZER","STUDENT"))
-            roles.save(new Role(name));
+            if (roles.findByName(name).isEmpty()) roles.save(new Role(name));
         Role adminRole=roles.findByName("ADMIN").orElseThrow();
         Role institutionAdminRole=roles.findByName("INSTITUTION_ADMIN").orElseThrow();
         Role organizerRole=roles.findByName("ORGANIZER").orElseThrow();

@@ -43,18 +43,23 @@ public class OrganizerController {
         m.addAttribute("heroes",java.util.List.of());return "organizer-dashboard";
     }
     @GetMapping("/events/new") public String newEvent(Model m){
-        m.addAttribute("institutions",institutions.findAll());m.addAttribute("departments",departments.findAll());
-        m.addAttribute("categories",categories.findAll());m.addAttribute("levels",EventLevel.values());return "event-form";
+        prepareEventForm(m);return "event-form";
     }
     @PostMapping("/events")
-    public String createEvent(@AuthenticationPrincipal UserDetails d,@RequestParam String name,@RequestParam String shortDescription,
-            @RequestParam String fullDescription,@RequestParam Long categoryId,@RequestParam EventLevel level,@RequestParam Long institutionId,
+    public String createEvent(@AuthenticationPrincipal UserDetails d,Model model,@RequestParam String name,@RequestParam String shortDescription,
+            @RequestParam String fullDescription,@RequestParam(required=false) Long categoryId,@RequestParam EventLevel level,@RequestParam Long institutionId,
             @RequestParam(required=false) Long departmentId,@RequestParam ParticipationType participationType,@RequestParam int minTeamSize,
             @RequestParam int maxTeamSize,@RequestParam int capacity,@RequestParam LocalDateTime registrationClose,@RequestParam LocalDate eventDate,
             @RequestParam LocalTime startTime,@RequestParam LocalTime endTime,@RequestParam String venue,@RequestParam String city,
             @RequestParam String state,@RequestParam String country,@RequestParam boolean online,@RequestParam(required=false) String meetingLink,
             @RequestParam double registrationFee,@RequestParam String rules,@RequestParam(required=false) String action,
             @RequestParam(required=false) MultipartFile poster,@RequestParam(required=false) MultipartFile brochure) throws IOException {
+        EventCategory category = categoryId == null ? null : categories.findById(categoryId).orElse(null);
+        if (category == null) {
+            prepareEventForm(model);
+            model.addAttribute("error", "Select a valid event category.");
+            return "event-form";
+        }
         Event e=new Event();e.setName(name);e.setShortDescription(shortDescription);e.setFullDescription(fullDescription);
         User organizer=user(d);
         OrganizerProfile profile=organizerProfiles.findByUser(organizer)
@@ -62,7 +67,7 @@ public class OrganizerController {
         if(!profile.isApproved()) throw new org.springframework.security.access.AccessDeniedException("Organizer account is not approved");
         Institution ownedInstitution=profile.getInstitution();
         if(ownedInstitution==null) throw new org.springframework.security.access.AccessDeniedException("Organizer institution is not assigned");
-        e.setCategory(categories.findById(categoryId).orElseThrow());e.setLevel(level);e.setOrganizingInstitution(ownedInstitution);
+        e.setCategory(category);e.setLevel(level);e.setOrganizingInstitution(ownedInstitution);
         if(departmentId!=null){
             Department department=departments.findById(departmentId).orElseThrow();
             if(!ownedInstitution.getId().equals(department.getInstitution().getId()))
@@ -76,6 +81,10 @@ public class OrganizerController {
         e.setPosterUrl(cloudinaryUploads.uploadPoster(poster));
         e.setBrochureUrl(cloudinaryUploads.uploadBrochure(brochure));
         events.save(e);return "redirect:/organizer";
+    }
+    private void prepareEventForm(Model model){
+        model.addAttribute("institutions",institutions.findAll());model.addAttribute("departments",departments.findAll());
+        model.addAttribute("categories",categories.findAll());model.addAttribute("levels",EventLevel.values());
     }
     @PostMapping("/events/{id}/submit")
     public String submit(@AuthenticationPrincipal UserDetails d,@PathVariable Long id){
