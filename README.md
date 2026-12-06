@@ -55,6 +55,8 @@ Student registration is a CSRF-protected public POST. A successful response redi
 
 Organizer registration validates the institution/department relationship, creates the user and organizer profile in one transaction, and leaves new organizers pending approval. Required roles and event categories are idempotently initialized on startup for every database profile; demo institutions, accounts, and events are limited to the default development profile.
 
+Organizer event creation uses a route-scoped multipart filter before Spring Security so the CSRF filter can read the hidden form token from `multipart/form-data`. CSRF remains enabled; only `POST /organizer/events` is parsed this way before authorization.
+
 Cloudinary uploads require `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. Tests that start the full application context but do not upload files can use non-production placeholder values for these variables.
 
 ## Tests

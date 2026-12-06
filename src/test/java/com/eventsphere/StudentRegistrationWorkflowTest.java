@@ -21,6 +21,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 
 import java.time.LocalDate;
@@ -30,6 +31,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -296,7 +298,9 @@ class StudentRegistrationWorkflowTest {
 
     private MockHttpServletRequestBuilder eventSubmission(String name, User organizer,
                                                            Institution institution, String categoryId, String action) {
-        MockHttpServletRequestBuilder request=post("/organizer/events")
+        MockHttpServletRequestBuilder request=multipart("/organizer/events")
+                .file(new MockMultipartFile("poster", "", "application/octet-stream", new byte[0]))
+                .file(new MockMultipartFile("brochure", "", "application/octet-stream", new byte[0]))
                 .with(csrf())
                 .with(SecurityMockMvcRequestPostProcessors.user(organizer.getEmail()).roles("ORGANIZER"))
                 .param("name",name)

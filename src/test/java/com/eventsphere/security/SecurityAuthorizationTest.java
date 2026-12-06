@@ -2,13 +2,20 @@ package com.eventsphere.security;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.support.MultipartFilter;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -16,6 +23,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class SecurityAuthorizationTest {
     @Autowired private MockMvc mockMvc;
+    @Autowired
+    @Qualifier("organizerEventMultipartFilter")
+    private FilterRegistrationBean<MultipartFilter> organizerEventMultipartFilter;
+
+    @Test
+    void organizerMultipartIsParsedBeforeSecurityAndOnlyOnCreateEventRoute() {
+        assertTrue(organizerEventMultipartFilter.getOrder() < -100);
+        org.junit.jupiter.api.Assertions.assertEquals(
+                java.util.Set.of("/organizer/events"),
+                organizerEventMultipartFilter.getUrlPatterns());
+    }
 
     @Test
     void anonymousUserCannotOpenAdminArea() throws Exception {
@@ -44,6 +62,14 @@ class SecurityAuthorizationTest {
     @WithMockUser(roles="STUDENT")
     void studentRegistrationPostRequiresCsrf() throws Exception {
         mockMvc.perform(post("/events/1/register")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles="ORGANIZER")
+    void organizerMultipartEventPostStillRequiresCsrf() throws Exception {
+        mockMvc.perform(multipart("/organizer/events")
+                        .file(new MockMultipartFile("poster", "", "application/octet-stream", new byte[0])))
+                .andExpect(status().isForbidden());
     }
 
     @Test
