@@ -36,7 +36,7 @@
                     <tr th:each="organizer:${organizers}">
                         <td th:text="${organizer.user.fullName}"></td>
                         <td th:text="${organizer.user.email}"></td>
-                        <td th:text="${organizer.approved?'Approved':'Pending'}"></td>
+                        <td th:text="${organizer.approved?'Approved':(organizer.rejectionReason != null?'Previously rejected':'Pending')}"></td>
                         <td>
                             <form th:if="${!organizer.approved}" th:action="@{'/institution/organizers/'+${organizer.id}+'/approve'}" method="post">
                                 <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">

@@ -75,7 +75,7 @@ $env:CLOUDINARY_API_SECRET="placeholder"
 mvn test
 ```
 
-The full test suite uses the default H2 development profile. Placeholder Cloudinary values let the test context start; the suite does not upload files. The latest local run passed 50 tests but did not verify Railway, Cloudinary production credentials, or MySQL-specific persistence.
+The full test suite uses the default H2 development profile. Placeholder Cloudinary values let the test context start; the suite does not upload files. The latest local run passed 52 tests but did not verify Railway, Cloudinary production credentials, or MySQL-specific persistence.
 
 ## Key modules
 - Spring Security with BCrypt and role authorization

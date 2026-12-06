@@ -18,16 +18,23 @@
                 <div class="col-md-3"><div class="card stat p-3"><small>Registrations</small><h3 th:text="${registrations.size()}"></h3></div></div>
             </div>
 
-            <h4 class="mt-5">Pending organizer applications</h4>
+            <h4 class="mt-5">Organizer applications requiring review</h4>
             <div class="card p-3 table-wrap">
                 <table class="table">
-                    <thead><tr><th>Applicant</th><th>Institution / department</th><th>Contact</th><th>Reason</th><th>Actions</th></tr></thead>
+                    <thead><tr><th>Applicant</th><th>Institution / department</th><th>Contact</th><th>Application reason</th><th>Status / previous decision</th><th>Actions</th></tr></thead>
                     <tbody>
                     <tr th:each="p:${pendingOrganizerApplications}">
                         <td><span th:text="${p.user.fullName}"></span><br/><small th:text="${p.user.email}"></small></td>
-                        <td><span th:text="${p.institution.name}"></span><br/><small th:text="${p.department.name}"></small></td>
+                        <td>
+                            <span th:text="${p.institution != null ? p.institution.name : 'Institution not assigned'}"></span><br/>
+                            <small th:text="${p.department != null ? p.department.name : 'Department not assigned'}"></small>
+                        </td>
                         <td th:text="${p.user.phone}"></td>
                         <td th:text="${p.applicationReason}"></td>
+                        <td>
+                            <span th:text="${p.rejectionReason != null ? 'Previously rejected' : 'Pending'}"></span>
+                            <small th:if="${p.rejectionReason != null}" class="d-block" th:text="${p.rejectionReason}"></small>
+                        </td>
                         <td>
                             <form class="mb-2" th:action="@{'/admin/organizers/'+${p.id}+'/approve'}" method="post">
                                 <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
@@ -40,7 +47,7 @@
                             </form>
                         </td>
                     </tr>
-                    <tr th:if="${pendingOrganizerApplications.empty}"><td colspan="5">No organizer applications are awaiting review.</td></tr>
+                    <tr th:if="${pendingOrganizerApplications.empty}"><td colspan="6">No organizer applications are awaiting review.</td></tr>
                     </tbody>
                 </table>
             </div>

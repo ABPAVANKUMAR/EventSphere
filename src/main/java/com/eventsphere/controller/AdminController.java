@@ -35,7 +35,7 @@ public class AdminController {
         m.addAttribute("departments",departments.findAll());m.addAttribute("events",events.findAll());m.addAttribute("registrations",registrations.findAll());
         m.addAttribute("pendingEvents",events.findByStatus(EventStatus.PENDING_APPROVAL));m.addAttribute("organizers",organizers.findAll());
         m.addAttribute("pendingOrganizerApplications",organizers.findAll().stream()
-                .filter(profile -> !profile.isApproved() && profile.getRejectionReason() == null).toList());
+                .filter(profile -> !profile.isApproved()).toList());
         m.addAttribute("categories",categories.findAll());
         return "admin-dashboard";
     }

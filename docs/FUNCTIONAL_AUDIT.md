@@ -1,7 +1,40 @@
 # EventSphere Functional Audit
 
-**Audit date:** 2026-12-05  
-**Scope:** Existing implementation only. No functional code was changed during this audit.
+## Current verification update — 2026-12-06
+
+This update supersedes conflicting implementation and test-status statements in the historical audit sections below. Validation was performed against the local H2 development profile only; it is not evidence of Railway deployment or production database state.
+
+### Role and approval workflow
+
+- `SecurityConfig` protects `/admin/**`, `/institution/**`, `/organizer/**`, and `/student/**` with their respective roles. CSRF remains enabled for application mutations.
+- `CustomUserDetailsService` maps stored roles such as `ORGANIZER` to `ROLE_ORGANIZER` and disables inactive accounts.
+- Platform Admin access is independent of an organizer profile. Admin approval marks the profile approved and grants the Organizer role.
+- Institution Admin access requires an approved institution-admin profile; dashboard data and organizer approvals are restricted to its institution.
+- Organizer access additionally requires an approved organizer profile with an institution. A pending profile therefore correctly receives 403 until approved.
+- Fixed the Admin review queue so unapproved profiles remain visible even if previously rejected. It displays the prior decision and safely handles missing institution or department values. Approval clears the rejection reason.
+- Added integration coverage for the pending-to-approved Organizer transition, Admin dashboard rendering without an organizer department, Institution Admin approval and cross-institution denial, and University-level eligibility.
+
+### Current feature assessment
+
+| Feature | Current status | Verified behavior and remaining scope |
+|---|---|---|
+| Event DNA | Implemented, not adequately tested | Explainable event recommendations use profile preferences and eligibility; further end-to-end recommendation/UI validation is needed. |
+| Campus XP | Implemented, not adequately tested | XP transactions, rank progress, and badges exist; broad leaderboard and reward-integrity coverage remains limited. |
+| Team Fusion | Partially implemented | Team creation and invitations with accept/reject and eligibility checks exist; teammate discovery and team event registration remain unimplemented. |
+| Hidden Hero | Implemented, not adequately tested | Institution-scoped nominations and review actions exist; broaden privacy and review workflow testing. |
+| Secret Mission Mode | Implemented, not adequately tested | Submissions, deadlines, organizer review, and XP awards exist; file evidence and broader unlock/workflow coverage remain. |
+| Event Time Machine | Implemented, not adequately tested | Student-scoped history and CSV export exist; filtering and broader export validation remain. |
+| CrowdPulse | Implemented, not adequately tested | Organizer-owned event analytics derive from persisted records; MySQL and production-volume behavior are unverified. |
+
+### Remaining production and data-integrity gates
+
+- The clean local Maven run passes **52 tests**. Tests use H2; MySQL 8.4 behavior, Railway logs, and the deployed commit were not verified.
+- The MySQL profile still uses `spring.jpa.hibernate.ddl-auto=update`. No production schema change was run; deployment requires a reviewed migration/backup plan and compatibility check first.
+- Real Cloudinary uploads were not exercised. Certificate downloads are printable HTML rather than digitally signed PDFs.
+- Production user ID 10, passwords, roles, and approval state were not queried or changed in this audit. If still unapproved, an authorized Admin can approve the matching profile from `/admin`; an Institution Admin can approve it from `/institution` only when it belongs to that Admin's institution. No production deployment was performed.
+
+**Original baseline audit date:** 2026-12-05
+**Original scope:** Existing implementation only; no functional code changes were made in that baseline audit.
 
 ## Latest targeted remediation update
 

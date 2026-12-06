@@ -52,6 +52,19 @@ class EventEligibilityServiceTest {
     }
 
     @Test
+    void universityEventDefaultsToTheOrganizingInstitutionsUniversity() {
+        Institution organizer=institution(1L,"VTU","Karnataka");
+        Institution participant=institution(2L,"DU","Maharashtra");
+        StudentProfile profile=profile(participant,department(20L,participant,"CSE"));
+        Event event=event(EventLevel.UNIVERSITY,organizer,null);
+
+        assertThrows(IllegalArgumentException.class, () -> service.requireEligible(event,profile));
+
+        participant.setUniversity(organizer.getUniversity());
+        assertDoesNotThrow(() -> service.requireEligible(event,profile));
+    }
+
+    @Test
     void rejectsInterDepartmentCrossInstitutionStudent() {
         Institution organizer=institution(1L,"VTU","Karnataka");
         Institution participant=institution(2L,"DU","Maharashtra");

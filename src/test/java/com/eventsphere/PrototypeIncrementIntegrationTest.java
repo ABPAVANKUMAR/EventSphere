@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PrototypeIncrementIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private UserRepository users;
+    @Autowired private InstitutionRepository institutions;
     @Autowired private EventRepository events;
     @Autowired private EventCategoryRepository categories;
     @Autowired private TeamRepository teams;
@@ -206,7 +207,7 @@ class PrototypeIncrementIntegrationTest {
         OrganizerProfile pendingOrganizer=new OrganizerProfile();
         User newOrganizer=new User();
         newOrganizer.setEmail("audit-organizer-"+UUID.randomUUID()+"@example.edu");
-        newOrganizer.setPassword("not-used-for-login");
+        newOrganizer.setPassword(UUID.randomUUID().toString());
         newOrganizer.setFullName("Audit Organizer");
         newOrganizer.setInstitution(organizer.getInstitution());
         newOrganizer.getRoles().add(roles.findByName("ORGANIZER").orElseThrow());
@@ -214,11 +215,27 @@ class PrototypeIncrementIntegrationTest {
         pendingOrganizer.setUser(newOrganizer);
         pendingOrganizer.setInstitution(organizer.getInstitution());
         pendingOrganizer.setApproved(false);
+        pendingOrganizer.setRejectionReason("Needs additional information");
         pendingOrganizer=organizerProfiles.save(pendingOrganizer);
+        mockMvc.perform(get("/organizer").with(organizer(newOrganizer)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin").with(admin(admin)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin-dashboard"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(newOrganizer.getEmail())))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Department not assigned")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Previously rejected")));
         mockMvc.perform(post("/admin/organizers/"+pendingOrganizer.getId()+"/approve").with(csrf())
                         .with(admin(admin)))
                 .andExpect(status().is3xxRedirection());
-        assertTrue(organizerProfiles.findById(pendingOrganizer.getId()).orElseThrow().isApproved());
+        OrganizerProfile approvedOrganizer=organizerProfiles.findById(pendingOrganizer.getId()).orElseThrow();
+        assertTrue(approvedOrganizer.isApproved());
+        assertTrue(approvedOrganizer.getUser().getRoles().stream()
+                .anyMatch(role -> "ORGANIZER".equals(role.getName())));
+        assertNull(approvedOrganizer.getRejectionReason());
+        mockMvc.perform(get("/organizer").with(organizer(newOrganizer)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("organizer-dashboard"));
         assertEquals(1,auditLogs.findByActionAndTargetTypeAndTargetId(
                 "ADMIN_ORGANIZER_APPROVED","ORGANIZER_PROFILE",pendingOrganizer.getId()).size());
 
@@ -290,6 +307,54 @@ class PrototypeIncrementIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void institutionAdminCanApproveOnlyProfilesAtTheirInstitution() throws Exception {
+        User institutionAdmin=users.findByEmail("institution.admin@nec.example").orElseThrow();
+        Institution ownedInstitution=institutionAdmin.getInstitution();
+        Institution otherInstitution=institutions.findAll().stream()
+                .filter(institution -> !institution.getId().equals(ownedInstitution.getId()))
+                .findFirst().orElseThrow();
+        OrganizerProfile ownedProfile=createPendingOrganizer(
+                "owned-organizer-"+UUID.randomUUID()+"@example.edu",ownedInstitution);
+        OrganizerProfile otherProfile=createPendingOrganizer(
+                "other-organizer-"+UUID.randomUUID()+"@example.edu",otherInstitution);
+
+        mockMvc.perform(get("/institution").with(institutionAdmin(institutionAdmin)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("institution-dashboard"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        ownedProfile.getUser().getEmail())))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString(otherProfile.getUser().getEmail()))));
+
+        mockMvc.perform(post("/institution/organizers/"+ownedProfile.getId()+"/approve")
+                        .with(csrf()).with(institutionAdmin(institutionAdmin)))
+                .andExpect(status().is3xxRedirection());
+        OrganizerProfile approvedProfile=organizerProfiles.findById(ownedProfile.getId()).orElseThrow();
+        assertTrue(approvedProfile.isApproved());
+        assertTrue(approvedProfile.getUser().getRoles().stream()
+                .anyMatch(role -> "ORGANIZER".equals(role.getName())));
+
+        mockMvc.perform(post("/institution/organizers/"+otherProfile.getId()+"/approve")
+                        .with(csrf()).with(institutionAdmin(institutionAdmin)))
+                .andExpect(status().isForbidden());
+        assertFalse(organizerProfiles.findById(otherProfile.getId()).orElseThrow().isApproved());
+    }
+
+    private OrganizerProfile createPendingOrganizer(String email,Institution institution) {
+        User organizer=new User();
+        organizer.setEmail(email);
+        organizer.setPassword(UUID.randomUUID().toString());
+        organizer.setFullName("Pending Organizer");
+        organizer.setInstitution(institution);
+        organizer=users.save(organizer);
+        OrganizerProfile profile=new OrganizerProfile();
+        profile.setUser(organizer);
+        profile.setInstitution(institution);
+        profile.setApproved(false);
+        return organizerProfiles.save(profile);
+    }
+
     private Event createEvent(String name,User organizer,Institution institution,
                               EventLevel level,ParticipationType participationType) {
         Event event=new Event();
@@ -335,5 +400,9 @@ class PrototypeIncrementIntegrationTest {
 
     private SecurityMockMvcRequestPostProcessors.UserRequestPostProcessor admin(User admin) {
         return SecurityMockMvcRequestPostProcessors.user(admin.getEmail()).roles("ADMIN");
+    }
+
+    private SecurityMockMvcRequestPostProcessors.UserRequestPostProcessor institutionAdmin(User admin) {
+        return SecurityMockMvcRequestPostProcessors.user(admin.getEmail()).roles("INSTITUTION_ADMIN");
     }
 }

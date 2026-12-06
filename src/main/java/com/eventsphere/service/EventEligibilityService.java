@@ -78,9 +78,19 @@ public class EventEligibilityService {
     }
 
     private void requireUniversity(Event event, StudentProfile profile) {
-        Institution studentInstitution = profile.getInstitution();
-        if (studentInstitution.getUniversity() == null)
+        University studentUniversity = profile.getInstitution().getUniversity();
+        if (studentUniversity == null)
             throw new IllegalArgumentException("Student institution has no university affiliation");
+        if (!event.getEligibleUniversities().isEmpty()) return;
+
+        Institution organizingInstitution = event.getOrganizingInstitution();
+        University eventUniversity = organizingInstitution == null
+                ? null : organizingInstitution.getUniversity();
+        if (eventUniversity == null)
+            throw new IllegalArgumentException("Event institution has no university affiliation");
+        if (eventUniversity.getId() == null
+                || !eventUniversity.getId().equals(studentUniversity.getId()))
+            throw new IllegalArgumentException("Student is outside the event's university");
     }
 
     private void requireState(Event event, StudentProfile profile) {

@@ -240,7 +240,7 @@ class StudentRegistrationWorkflowTest {
         mockMvc.perform(get("/admin").with(SecurityMockMvcRequestPostProcessors.user(admin.getEmail()).roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin-dashboard"))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Pending organizer applications")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Organizer applications requiring review")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(email)));
         mockMvc.perform(post("/admin/organizers/"+profile.getId()+"/approve")
                         .with(csrf())
