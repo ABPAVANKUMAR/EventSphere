@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>EventSphere Certificate</title>
+    <style>
+        body { margin: 0; padding: 32px; background: #f3f4f6; color: #172033; font-family: Georgia, serif; }
+        .certificate { box-sizing: border-box; max-width: 1000px; min-height: 680px; margin: auto; padding: 64px; border: 12px double #4338ca; background: white; text-align: center; display: flex; flex-direction: column; justify-content: center; }
+        .brand { color: #4338ca; font: bold 16px Arial, sans-serif; letter-spacing: .2em; }
+        h1 { margin: 36px 0 12px; font-size: 44px; }
+        .name { margin: 28px 0; font-size: 38px; color: #312e81; }
+        .event { font-size: 24px; font-weight: bold; }
+        .meta { margin-top: 40px; font: 14px Arial, sans-serif; color: #4b5563; }
+        @media print { body { padding: 0; background: white; } .certificate { max-width: none; min-height: 100vh; border-color: #4338ca; } }
+    </style>
+</head>
+<body>
+<main class="certificate">
+    <div class="brand">EVENTSPHERE</div>
+    <h1 th:text="${certificate.type}+' Certificate'">Certificate</h1>
+    <p>This certificate is proudly presented to</p>
+    <div class="name" th:text="${certificate.student.fullName}">Student Name</div>
+    <p>for verified participation in</p>
+    <div class="event" th:text="${certificate.event.name}">Event Name</div>
+    <p th:text="${#temporals.format(certificate.event.eventDate,'dd MMMM yyyy')}">Event date</p>
+    <div class="meta">
+        <p th:text="'Issued '+${#temporals.format(certificate.issuedAt,'dd MMMM yyyy')}"></p>
+        <p th:text="'Verification reference: '+${certificate.reference}"></p>
+        <p>Verify at the EventSphere certificate verification page.</p>
+    </div>
+</main>
+</body>
+</html>

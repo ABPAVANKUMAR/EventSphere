@@ -13,14 +13,21 @@ public class OwnershipService {
         this.organizers = organizers;
     }
 
+    public OrganizerProfile requireApprovedOrganizer(User organizer) {
+        OrganizerProfile profile = organizers.findByUser(organizer)
+                .orElseThrow(() -> new AccessDeniedException("Organizer profile is not assigned"));
+        if (!profile.isApproved()) throw new AccessDeniedException("Organizer account is not approved");
+        if (profile.getInstitution() == null)
+            throw new AccessDeniedException("Organizer institution is not assigned");
+        return profile;
+    }
+
     public void requireEventOwner(User organizer, Event event) {
         if (event == null) throw new AccessDeniedException("Event not found");
         if (!event.getOrganizer().getId().equals(organizer.getId())) {
             throw new AccessDeniedException("The event belongs to another organizer");
         }
-        OrganizerProfile profile = organizers.findByUser(organizer)
-                .orElseThrow(() -> new AccessDeniedException("Organizer profile is not assigned"));
-        if (!profile.isApproved()) throw new AccessDeniedException("Organizer account is not approved");
+        OrganizerProfile profile = requireApprovedOrganizer(organizer);
         if (event.getOrganizingInstitution() == null || profile.getInstitution() == null
                 || !event.getOrganizingInstitution().getId().equals(profile.getInstitution().getId())) {
             throw new AccessDeniedException("The event belongs to another institution");

@@ -59,10 +59,18 @@ Organizer event creation uses a route-scoped multipart filter before Spring Secu
 
 Cloudinary uploads require `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. Tests that start the full application context but do not upload files can use non-production placeholder values for these variables.
 
+Student dashboards now score eligible events against saved category, participation, interest, and skill preferences. Campus XP exposes rank progress and badges derived from earned XP. Missions enforce publication/deadline rules, keep student submissions private, and provide organizer review actions. Hidden Hero nominations are institution-scoped, visible to their nominator and institution reviewers, and review actions award XP once. Team creation is restricted to eligible, approved team events; team leaders can invite eligible active students, who may accept or reject their own invitations. Team-member discovery and team event registration remain unimplemented.
+
+CrowdPulse is available to an event's owning organizer at `/organizer/events/{id}/analytics`; its charts and institution breakdown are derived from persisted registration and attendance records. The Event Time Machine at `/student/timeline` can export the signed-in student's registrations, XP, attendance, winners, and certificates as CSV at `/student/timeline/export.csv`. Organizer attendance, winner, and certificate mutations and admin event/organizer approvals are recorded in the audit log. Certificate downloads are printable HTML attachments, not digitally signed PDF documents. Certificates can be publicly checked at `/certificates/verify/{reference}`.
+
+Capacity checks serialize registrations per event and ignore cancelled/waitlisted records when reserving places. Cancelling an eligible registration promotes the oldest waitlisted participant. This is covered on H2; a MySQL 8.4 concurrency run has not been performed.
+
 ## Tests
 ```powershell
 mvn test
 ```
+
+The full test suite uses the default H2 development profile. It does not verify Railway, Cloudinary production credentials, or MySQL-specific persistence.
 
 ## Key modules
 - Spring Security with BCrypt and role authorization

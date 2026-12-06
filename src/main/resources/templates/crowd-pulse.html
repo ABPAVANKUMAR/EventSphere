@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('CrowdPulse')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container py-5">
+    <a class="btn btn-link px-0" th:href="@{/organizer}">&larr; Organizer dashboard</a>
+    <h1>CrowdPulse</h1>
+    <p class="text-muted" th:text="${event.name}"></p>
+    <div class="row g-3 mt-2">
+        <div class="col-sm-6 col-lg-3"><div class="card stat p-3"><small>Registrations</small><h3 th:text="${pulse.totalRegistrations}"></h3></div></div>
+        <div class="col-sm-6 col-lg-3"><div class="card stat p-3"><small>Confirmed</small><h3 th:text="${pulse.confirmedRegistrations}"></h3></div></div>
+        <div class="col-sm-6 col-lg-3"><div class="card stat p-3"><small>Waitlisted</small><h3 th:text="${pulse.waitlistedRegistrations}"></h3></div></div>
+        <div class="col-sm-6 col-lg-3"><div class="card stat p-3"><small>Capacity used</small><h3 th:text="${#numbers.formatDecimal(pulse.capacityUtilizationPercent,1,1)}+'%'"></h3><span class="small text-muted" th:if="${pulse.capacity == 0}">No capacity limit set</span></div></div>
+    </div>
+    <div class="row g-4 mt-2">
+        <section class="col-lg-8">
+            <div class="card p-4 h-100">
+                <h2 class="h5">Registration trend · last 14 days</h2>
+                <canvas id="registrationTrend" aria-label="Daily registration trend" role="img"></canvas>
+            </div>
+        </section>
+        <section class="col-lg-4">
+            <div class="card p-4 h-100">
+                <h2 class="h5">Attendance</h2>
+                <p><strong th:text="${pulse.actualAttendance}"></strong> verified check-ins</p>
+                <p><strong th:text="${pulse.projectedAttendance}"></strong> projected attendance</p>
+                <small class="text-muted">Projection uses confirmed registrations; it is not a measured attendance forecast.</small>
+            </div>
+        </section>
+    </div>
+    <section class="card p-4 mt-4">
+        <h2 class="h5">Institution participation</h2>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead><tr><th>Institution</th><th>Registrations</th></tr></thead>
+                <tbody>
+                <tr th:each="entry:${pulse.institutionParticipation}">
+                    <td th:text="${entry.key}"></td><td th:text="${entry.value}"></td>
+                </tr>
+                <tr th:if="${#maps.isEmpty(pulse.institutionParticipation)}"><td colspan="2" class="text-muted">No participation recorded yet.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script th:inline="javascript">
+    const labels = [[${pulse.registrationDates}]];
+    const values = [[${pulse.dailyRegistrationCounts}]];
+    new Chart(document.getElementById('registrationTrend'), {
+        type: 'line',
+        data: { labels, datasets: [{ label: 'Registrations', data: values, borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,.12)', fill: true, tension: .3 }] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+</script>
+</body>
+</html>

@@ -3,6 +3,23 @@
 **Audit date:** 2026-12-05  
 **Scope:** Existing implementation only. No functional code was changed during this audit.
 
+## Latest targeted remediation update
+
+The findings below are the original audit baseline and have not all been re-audited. A later implementation pass added:
+
+- Per-student scoping for mission submissions, Hidden Hero nominations, teams, and certificates; nominations and reviewer actions are institution-scoped.
+- Mission publication/deadline enforcement, duplicate submission prevention, rejection/retry state, organizer review notifications, and idempotent XP award checks.
+- An explainable Event DNA recommendation scorer that excludes events the student's profile makes them ineligible to register for.
+- Campus XP rank/badge progress and an organizer CrowdPulse view with registration trends, capacity utilization, institution participation, and separate verified versus projected attendance.
+- Verified-attendance checks for winner and certificate issuance, private HTML certificate downloads, and explicit 400/404 error pages.
+- Capacity reservations using per-event locks and only capacity-occupying statuses; cancellation promotes the oldest waitlisted participant.
+- Regression tests for student data isolation, Event DNA ranking, mission deadlines/reviews, certificate ownership, CrowdPulse metrics/ownership, XP ranks, and waitlist promotion.
+- Team invitations now persist with accept/reject flows, team-size checks, student-role/profile checks, and event institution/eligibility validation. CSRF remains enabled on all mutation forms.
+- Organizer attendance has present/absent controls; winner and certificate issuance controls are shown only for verified attendees. Existing owner and attendance guards remain, and these changes plus admin event/organizer approvals are recorded in a lightweight audit log.
+- Student Event Time Machine CSV export contains only that student's registrations, XP, attendance, winners, and certificates.
+
+The current local H2 suite has 47 passing tests. These are targeted increments, not evidence that the whole application is complete. Teammate discovery/recommendations, team registration, PDF signatures, MySQL 8.4 integration verification, database migrations, broader audit coverage, complete institution ownership, and production deployment verification remain outstanding. Historical coverage counts and status statements in the baseline sections below do not reflect the latest added tests or code.
+
 ## Phase 3 remediation progress
 
 - **Stage A — Institution isolation and Institution Admin:** Implemented tenant ownership fields, `INSTITUTION_ADMIN` role and route, institution-scoped dashboard, institution-scoped student/organizer/department/event queries, and institution/department consistency checks. Five service/context tests pass.
@@ -50,10 +67,10 @@ It is **not yet suitable for real multi-institution engineering-college operatio
 |---|---|---|---|
 | Event DNA | **UI only / partially implemented** | Student profile fields and a first-four-events dashboard in `StudentController` and `student-dashboard.html` | Profile persistence exists, but no compatibility score, transparent explanation, ranking algorithm, category/skill matching, or profile-change recalculation. The template incorrectly describes a generic card as a compatibility match. |
 | Campus XP | **Partially implemented** | `XPTransaction`, `StudentProfile.xp`, `XPService`, attendance and mission/hero award calls | XP transactions and profile balance persist. Missing levels, Explorer/Innovator/Champion/Legend progress, badge automation, student/institution/department/monthly leaderboards, and badge repository/service usage. Duplicate reward protection depends on unique `rewardKey`, but is not service-level and has no tests. |
-| Team Fusion | **Partially implemented** | `Team`, `TeamMember`, create-team form in `StudentController` | A team and accepted leader member can be created. Missing invitations, accept/reject, duplicate membership checks in service, teammate search, skills/diversity recommendations, team size validation, event validation, progress, and invitations entity. |
+| Team Fusion | **Partially implemented** | `Team`, `TeamMember`, `TeamInvitation`, student invitation routes and `teams.html` | Team leaders can invite eligible active students by email; invitees can accept or reject. Invitation and acceptance enforce event eligibility, team-size limits, and existing membership checks. Teammate discovery/recommendations, event team registration, and progress remain outstanding. |
 | Hidden Hero | **Implemented but not adequately tested** | Nomination form/backend and organizer approval endpoint | Nomination, self-nomination prevention, review status, review comment field, and approval XP exist. Missing unique nomination rules, organizer ownership/review UI, rejection workflow UI, privacy filtering, and tests. |
 | Secret Mission Mode | **Partially implemented** | `Mission`, `MissionCompletion`, submission and approval endpoints | Missions can be created, submitted, and approved with XP. Missing mission unlock/eligibility, deadline enforcement, hidden-mission handling, evidence upload, reject workflow, duplicate approval protection, completion status filtering, and tests. |
-| Event Time Machine | **Partially implemented** | Timeline template backed by registrations and XP | Registration and XP timeline data is fetched. Missing chronological event achievements, attendance, winners, certificates by student, category/year filters, downloadable report, and a real timeline service/aggregation. |
+| Event Time Machine | **Partially implemented** | Student-scoped timeline model, `timeline.html`, and `/student/timeline/export.csv` | CSV export includes the signed-in student's registrations, XP, attendance, winners, and certificates. Category/year filters and a dedicated timeline aggregation service remain outstanding. |
 | CrowdPulse | **Missing** | No CrowdPulse route, analytics service, Chart.js, or analytics template | No registration trends, popularity, institution participation, capacity utilization, actual/estimated attendance distinction, alerts, or charts. The template/dashboard does not implement this feature. |
 
 ## 4. Core Requirement Audit
@@ -83,7 +100,7 @@ Missing or broken:
 - There is no password reset, email verification, account lockout, session timeout configuration, logout audit, or MFA.
 - The H2 console is permitted and CSRF-disabled. It must not be reachable in production.
 - Account suspension prevents login via `disabled`, but is not institution-scoped.
-- No server-side audit log entity or service.
+- A lightweight server-side audit log now records admin event/organizer approvals and organizer attendance, winner, and certificate mutations; broader mutation coverage and an audit viewer remain absent.
 
 Relevant files:
 - [SecurityConfig.java](../src/main/java/com/eventsphere/config/SecurityConfig.java)
@@ -184,20 +201,20 @@ Problems:
 
 Attendance:
 - Unique event/student DB constraint.
-- Mark present uses JPA persistence.
+- Present/absent mutations persist under event-owner checks and update the marked timestamp.
 - Verified attendance XP award with duplicate reward key.
+- Attendance changes are audit logged.
 
 Missing:
-- Present/absent UI and bulk attendance management.
-- Ownership authorization.
+- Bulk attendance management.
 - Attendance timestamp history UX.
 - Duplicate reward test and exception handling.
 - Transaction-safe XP failure behavior.
 - Attendance export/report.
 
 Winners:
-- Entity and POST endpoint exist.
-- Missing winner editing, unique event/place constraints, certificate integration, winner approval, attendance verification, and tests.
+- Entity and owner-guarded POST endpoint exist; verified attendance is required and actions are audit logged.
+- Missing winner editing, unique event/place constraints, winner approval, and broader workflow tests.
 
 ### 4.8 Notifications
 
@@ -214,13 +231,10 @@ The notification read POST does not verify recipient ownership.
 Certificate entity, unique reference, issue endpoint, and public verification page exist.
 
 Missing:
-- Only authorized ownership-verified organizers can issue certificates.
-- Certificate download/PDF.
-- Event and student association uniqueness rules.
-- Participation/winner certificate UI.
-- Student certificate list.
+- Digitally signed PDF download.
+- Event and student association uniqueness rules beyond the existing event/student/type duplicate check.
 - Certificate issuance status and full event/student details on verification.
-- Tests.
+- Broader tests.
 
 ### 4.10 MySQL Persistence
 
@@ -278,10 +292,10 @@ Development sample data currently uses National Engineering College and a Mahara
 ### Team Fusion
 - Team and member entities exist.
 - Team leader/member creation persists.
-- No invitation entity despite master requirements.
-- No invitation accept/reject route.
+- Team leaders can send invitations; only the invited student can accept or reject.
+- Invitations validate active student status, profile, event eligibility, team capacity, and current membership.
 - No teammate recommendation.
-- No team event eligibility or size validation.
+- Team event registration remains incomplete.
 
 **Status:** Partial.
 
@@ -303,9 +317,8 @@ Development sample data currently uses National Engineering College and a Mahara
 **Status:** Partial.
 
 ### Event Time Machine
-- Displays registrations and XP records.
-- Certificate view uses all certificates globally, not current student.
-- Missing category/year filters and downloadable history.
+- Displays student registrations and certificates; the CSV export includes the student's XP, attendance, winner, and certificate history.
+- Missing category/year filters and a dedicated aggregation service.
 
 **Status:** Partial.
 
@@ -319,9 +332,8 @@ Development sample data currently uses National Engineering College and a Mahara
 1. Missing normalized entities required by the master prompt:
    - `EventEligibility`
    - `EventInstitution`
-   - `TeamInvitation`
    - `EventInstitution`/university/department eligibility relationships
-   - Institution admin and audit log entities
+   - Institution admin entity
    - Course
    - Award/winner unique constraints
 2. Missing institution ownership on User/OrganizerProfile/Event/Registration operations.
@@ -333,21 +345,16 @@ Development sample data currently uses National Engineering College and a Mahara
 8. No winner uniqueness constraint.
 9. No certificate-to-event/student unique constraint.
 10. No mission completion duplicate reward service test.
-11. No invitation table.
-12. No audit timestamps on all records; mixed Instant/LocalDateTime types.
-13. `updatedAt` on Event is initialized but never updated.
-14. No database migration mechanism.
-15. No explicit MySQL dialect, timezone, and 8.4 integration test.
-16. H2 and MySQL `MODE=MySQL` behavior does not prove MySQL compatibility.
+11. No audit timestamps on all records; mixed Instant/LocalDateTime types.
+12. `updatedAt` on Event is initialized but never updated.
+13. No database migration mechanism.
+14. No explicit MySQL dialect, timezone, and 8.4 integration test.
+15. H2 and MySQL `MODE=MySQL` behavior does not prove MySQL compatibility.
 
 ## 8. Bugs and Security Concerns
 
 ### High
-- **IDOR:** `/organizer/events/{id}/registrations` loads any event ID.
-- **IDOR:** `/organizer/registrations/{id}/approve` approves any registration.
-- **IDOR:** `/organizer/attendance` marks attendance for any event/student.
-- **IDOR:** `/organizer/winners` assigns winners for arbitrary event/student.
-- **IDOR:** `/organizer/certificates` issues certificates for arbitrary event/student.
+- Organizer registration, attendance, winner, and certificate mutations are owner-guarded; winner and certificate issuance additionally require verified attendance.
 - **IDOR:** `/organizer/missions/{id}/completions/{completionId}/approve` does not verify completion belongs to mission or organizer.
 - **IDOR:** `/organizer/heroes/{id}/approve` approves arbitrary nominations.
 - **IDOR:** `/student/notifications/{id}/read` can mark any notification ID for any student.
@@ -402,9 +409,9 @@ Development sample data currently uses National Engineering College and a Mahara
 - Team page can create only; no invitations/search.
 - Mission page submits text evidence, but eligibility/status filtering is incomplete.
 - Hero page can nominate but student should not see global nominations.
-- Timeline is incomplete and certificate data is global.
-- Attendance page has only present button, no absent/bulk UI.
-- Winner and certificate forms have no dedicated organizer UI.
+- Timeline filters are incomplete.
+- Attendance page supports present/absent controls, but no bulk UI.
+- Winner and certificate forms are available for attendees; winner/certificate mutation endpoints remain owner- and attendance-guarded.
 - CrowdPulse no UI.
 
 ### Responsive Frontend
@@ -481,10 +488,10 @@ Missing test coverage:
 ### Advanced Features
 - Event DNA score and explanation.
 - XP levels, badges, and leaderboards.
-- Team invitations and duplicate membership.
+- Team member discovery/recommendations and event team-registration eligibility.
 - Hidden Hero approval/rejection and XP once.
 - Mission eligibility/deadline/approval/rejection.
-- Timeline year/category filters and download.
+- Timeline year/category filters and a dedicated aggregation service.
 - CrowdPulse metrics and estimated-versus-actual attendance.
 
 ## 11. Prioritized Implementation Roadmap
@@ -496,7 +503,7 @@ Missing test coverage:
 4. Filter all organizer/admin/student queries by institution or current user.
 5. Add `@PreAuthorize` and method-level authorization.
 6. Add safe exception handling and server-side validation.
-7. Add audit log entity and transaction logging.
+7. Extend audit coverage beyond approvals and organizer attendance/winner/certificate mutations.
 8. Disable H2 console outside development.
 
 ### P1 – Eligibility and Registration Integrity
@@ -517,10 +524,10 @@ Missing test coverage:
 ### P3 – Advanced Features
 1. Implement transparent Event DNA scoring service.
 2. Implement XP levels, badge awarding, and four leaderboard scopes.
-3. Implement Team Invitations and recommendations.
+3. Implement team recommendations; invitations and accept/reject flows are now covered.
 4. Complete Hidden Hero review and duplicate rules.
 5. Complete mission eligibility, deadlines, evidence upload, and status workflows.
-6. Build Event Time Machine aggregation/export.
+6. Add Event Time Machine category/year filters and a dedicated aggregation service; CSV export is implemented.
 7. Build CrowdPulse metrics and Chart.js dashboards.
 
 ### P4 – Testing and Operations

@@ -6,12 +6,17 @@ import com.eventsphere.service.CloudinaryUploadService;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import com.eventsphere.service.OwnershipService;
+import com.eventsphere.service.CrowdPulseService;
+import com.eventsphere.service.AuditLogService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.*;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Controller @RequestMapping("/organizer")
@@ -24,25 +29,38 @@ public class OrganizerController {
     private final OwnershipService ownership;
     private final CloudinaryUploadService cloudinaryUploads;
     private final OrganizerProfileRepository organizerProfiles;
+    private final CrowdPulseService crowdPulse;
+    private final NotificationRepository notifications;
+    private final AuditLogService auditLogs;
     public OrganizerController(UserRepository users,EventRepository events,InstitutionRepository institutions,DepartmentRepository departments,
             EventCategoryRepository categories,RegistrationRepository registrations,AttendanceRepository attendance,WinnerRepository winners,
             MissionRepository missions,MissionCompletionRepository completions,HeroNominationRepository heroes,
             CertificateRepository certificates,XPService xp,OwnershipService ownership,
-            OrganizerProfileRepository organizerProfiles, CloudinaryUploadService cloudinaryUploads){
+            OrganizerProfileRepository organizerProfiles, CloudinaryUploadService cloudinaryUploads,
+            CrowdPulseService crowdPulse, NotificationRepository notifications, AuditLogService auditLogs){
         this.users=users;this.events=events;this.institutions=institutions;this.departments=departments;this.categories=categories;
         this.registrations=registrations;this.attendance=attendance;this.winners=winners;this.missions=missions;
         this.completions=completions;this.heroes=heroes;this.certificates=certificates;this.xp=xp;
         this.ownership=ownership; this.organizerProfiles=organizerProfiles; this.cloudinaryUploads=cloudinaryUploads;
+        this.crowdPulse=crowdPulse;
+        this.notifications=notifications;
+        this.auditLogs=auditLogs;
     }
     private User user(UserDetails d){return users.findByEmail(d.getUsername()).orElseThrow();}
     @GetMapping public String dashboard(@AuthenticationPrincipal UserDetails d,Model m){
-        User u=user(d);m.addAttribute("events",events.findByOrganizer(u));m.addAttribute("missions",missions.findByOrganizer(u));
+        User u=user(d);
+        OrganizerProfile profile=ownership.requireApprovedOrganizer(u);
         var ownedEvents=events.findByOrganizer(u);
-        m.addAttribute("registrations",registrations.findAll().stream()
-                .filter(r -> ownedEvents.stream().anyMatch(e -> e.getId().equals(r.getEvent().getId()))).toList());
-        m.addAttribute("heroes",java.util.List.of());return "organizer-dashboard";
+        var ownedMissions=missions.findByOrganizer(u);
+        m.addAttribute("events",ownedEvents);
+        m.addAttribute("missions",ownedMissions);
+        m.addAttribute("missionCompletions",completions.findByMissionInOrderBySubmittedAtDesc(ownedMissions));
+        m.addAttribute("registrations",registrations.findByEventIn(ownedEvents));
+        m.addAttribute("heroes",heroes.findByNominee_Institution(profile.getInstitution()));
+        return "organizer-dashboard";
     }
-    @GetMapping("/events/new") public String newEvent(Model m){
+    @GetMapping("/events/new") public String newEvent(@AuthenticationPrincipal UserDetails d,Model m){
+        ownership.requireApprovedOrganizer(user(d));
         prepareEventForm(m);return "event-form";
     }
     @PostMapping("/events")
@@ -114,47 +132,175 @@ public class OrganizerController {
 @GetMapping("/events/{id}/registrations")
     public String registrations(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,Model m){
         Event e=events.findById(id).orElseThrow();ownership.requireEventOwner(user(d),e);
-        m.addAttribute("event",e);m.addAttribute("registrations",registrations.findByEvent(e));return "attendance";
+        Map<Long,Attendance> attendanceByStudent=new HashMap<>();
+        attendance.findByEvent(e).forEach(record -> attendanceByStudent.put(record.getStudent().getId(),record));
+        m.addAttribute("event",e);m.addAttribute("registrations",registrations.findByEvent(e));
+        m.addAttribute("attendanceByStudent",attendanceByStudent);
+        return "attendance";
     }
+@GetMapping("/events/{id}/analytics")
+public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,Model m){
+    Event event=events.findById(id).orElseThrow();
+    ownership.requireEventOwner(user(d),event);
+    m.addAttribute("event",event);
+    m.addAttribute("pulse",crowdPulse.forEvent(event));
+    return "crowd-pulse";
+}
     @PostMapping("/registrations/{id}/approve")
     public String approveRegistration(@AuthenticationPrincipal UserDetails d,@PathVariable Long id){
         Registration r=registrations.findById(id).orElseThrow();
         ownership.requireEventOwner(user(d),r.getEvent());
+        if(r.getStatus()!=RegistrationStatus.PENDING)
+            throw new IllegalArgumentException("Only pending registrations can be approved");
         r.setStatus(RegistrationStatus.APPROVED);registrations.save(r);
         return "redirect:/organizer/events/"+r.getEvent().getId()+"/registrations";
     }
     @PostMapping("/attendance")
+    @Transactional
     public String attendance(@AuthenticationPrincipal UserDetails d,@RequestParam Long eventId,@RequestParam Long studentId,@RequestParam boolean present){
         Event e=events.findById(eventId).orElseThrow();ownership.requireEventOwner(user(d),e);
         User s=users.findById(studentId).orElseThrow();
-        Attendance a=attendance.findByEventAndStudent(e,s).orElse(new Attendance());a.setEvent(e);a.setStudent(s);a.setPresent(present);attendance.save(a);
-        if(present) { try{xp.award(s,50,"Verified event attendance","attendance-"+e.getId()+"-"+s.getId());}catch(Exception ignored){}}
+        Registration registration=registrations.findByEventAndStudent(e,s)
+                .orElseThrow(() -> new IllegalArgumentException("Student is not registered for this event"));
+        if(registration.getStatus()!=RegistrationStatus.CONFIRMED
+                && registration.getStatus()!=RegistrationStatus.APPROVED)
+            throw new IllegalArgumentException("Only confirmed participants can have attendance recorded");
+        Attendance a=attendance.findByEventAndStudent(e,s).orElse(new Attendance());
+        a.setEvent(e);a.setStudent(s);a.setPresent(present);a.setMarkedAt(Instant.now());
+        a=attendance.save(a);
+        if(present) xp.award(s,50,"Verified event attendance","attendance-"+e.getId()+"-"+s.getId());
+        auditLogs.record(user(d),present?"ORGANIZER_ATTENDANCE_MARKED_PRESENT":"ORGANIZER_ATTENDANCE_MARKED_ABSENT",
+                "ATTENDANCE",a.getId(),"eventId="+e.getId()+";studentId="+s.getId());
         return "redirect:/organizer/events/"+eventId+"/registrations";
     }
+    @Transactional
     @PostMapping("/winners")
     public String winner(@AuthenticationPrincipal UserDetails d,@RequestParam Long eventId,@RequestParam Long studentId,@RequestParam String place){
         Event event=events.findById(eventId).orElseThrow();ownership.requireEventOwner(user(d),event);
-        Winner w=new Winner();w.setEvent(event);w.setStudent(users.findById(studentId).orElseThrow());w.setPlace(place);winners.save(w);return "redirect:/organizer";
+        User student=users.findById(studentId).orElseThrow();
+        if(!attendance.findByEventAndStudent(event,student).map(Attendance::isPresent).orElse(false))
+            throw new IllegalArgumentException("Only participants with verified attendance can be declared winners");
+        if(place==null || place.isBlank() || place.length()>80)
+            throw new IllegalArgumentException("Winner place must contain 1 to 80 characters");
+        Winner w=new Winner();w.setEvent(event);w.setStudent(student);w.setPlace(place.trim());w=winners.save(w);
+        auditLogs.record(user(d),"ORGANIZER_WINNER_ISSUED","WINNER",w.getId(),
+                "eventId="+event.getId()+";studentId="+student.getId()+";place="+w.getPlace());
+        return "redirect:/organizer/events/"+event.getId()+"/registrations";
     }
     @PostMapping("/missions")
     public String mission(@AuthenticationPrincipal UserDetails d,@RequestParam String title,@RequestParam String description,@RequestParam int xpReward,@RequestParam LocalDateTime deadline){
-        Mission m=new Mission();m.setTitle(title);m.setDescription(description);m.setXpReward(xpReward);m.setDeadline(deadline.atZone(java.time.ZoneId.systemDefault()).toInstant());m.setOrganizer(user(d));m.setPublished(true);missions.save(m);return "redirect:/organizer";
+        ownership.requireApprovedOrganizer(user(d));
+        if(title==null || title.isBlank() || title.length()>255
+                || description==null || description.isBlank() || description.length()>5000)
+            throw new IllegalArgumentException("Mission title and description are required and must be within their length limits");
+        if(xpReward<=0) throw new IllegalArgumentException("Mission XP reward must be positive");
+        if(deadline==null || !deadline.isAfter(LocalDateTime.now()))
+            throw new IllegalArgumentException("Mission deadline must be in the future");
+        Mission m=new Mission();m.setTitle(title.trim());m.setDescription(description.trim());m.setXpReward(xpReward);m.setDeadline(deadline.atZone(java.time.ZoneId.systemDefault()).toInstant());m.setOrganizer(user(d));m.setPublished(true);missions.save(m);return "redirect:/organizer";
     }
     @PostMapping("/missions/{id}/completions/{completionId}/approve")
+    @Transactional
     public String approveMission(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,@PathVariable Long completionId){
+        User organizer=user(d);
+        ownership.requireApprovedOrganizer(organizer);
         MissionCompletion c=completions.findById(completionId).orElseThrow();
-        if (!c.getMission().getOrganizer().getId().equals(user(d).getId()))
+        if (!c.getMission().getOrganizer().getId().equals(organizer.getId()))
             throw new org.springframework.security.access.AccessDeniedException("Mission belongs to another organizer");
         if (!c.getMission().getId().equals(id)) throw new IllegalArgumentException("Completion does not belong to the mission");
-        c.setStatus(CompletionStatus.APPROVED);completions.save(c);
+        if(c.getStatus()!=CompletionStatus.PENDING)
+            throw new IllegalArgumentException("Only pending mission submissions can be approved");
+        c.setStatus(CompletionStatus.APPROVED);
+        c.setReviewComment("Approved");
+        completions.save(c);
         xp.award(c.getStudent(),c.getMission().getXpReward(),"Mission completed: "+c.getMission().getTitle(),"mission-"+c.getMission().getId()+"-"+c.getStudent().getId());
+        notifyStudent(c.getStudent(),"Your submission for \""+c.getMission().getTitle()+"\" was approved. You earned "
+                +c.getMission().getXpReward()+" XP.");
+        return "redirect:/organizer";
+    }
+    @PostMapping("/missions/{id}/completions/{completionId}/reject")
+    @Transactional
+    public String rejectMission(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,
+                                 @PathVariable Long completionId,@RequestParam(required=false) String reason){
+        User organizer=user(d);
+        ownership.requireApprovedOrganizer(organizer);
+        MissionCompletion completion=completions.findById(completionId).orElseThrow();
+        if(!completion.getMission().getOrganizer().getId().equals(organizer.getId()))
+            throw new org.springframework.security.access.AccessDeniedException("Mission belongs to another organizer");
+        if(!completion.getMission().getId().equals(id))
+            throw new IllegalArgumentException("Completion does not belong to the mission");
+        if(completion.getStatus()!=CompletionStatus.PENDING)
+            throw new IllegalArgumentException("Only pending mission submissions can be rejected");
+        if(reason!=null && reason.length()>2000)
+            throw new IllegalArgumentException("Review comment cannot exceed 2000 characters");
+        completion.setStatus(CompletionStatus.REJECTED);
+        completion.setReviewComment(reason==null || reason.isBlank()?"Please review the submission and try again.":reason.trim());
+        completions.save(completion);
+        notifyStudent(completion.getStudent(),"Your submission for \""+completion.getMission().getTitle()
+                +"\" was not approved. You may revise it before the deadline.");
         return "redirect:/organizer";
     }
     @PostMapping("/heroes/{id}/approve")
-    public String approveHero(@PathVariable Long id){HeroNomination h=heroes.findById(id).orElseThrow();h.setStatus(NominationStatus.APPROVED);heroes.save(h);xp.award(h.getNominee(),100,"Hidden Hero recognition","hero-"+h.getId());return "redirect:/organizer";}
+    @Transactional
+    public String approveHero(@AuthenticationPrincipal UserDetails d,@PathVariable Long id){
+        User organizer=user(d);
+        OrganizerProfile profile=ownership.requireApprovedOrganizer(organizer);
+        HeroNomination nomination=heroes.findById(id).orElseThrow();
+        if(nomination.getNominee().getInstitution()==null
+                || !profile.getInstitution().getId().equals(nomination.getNominee().getInstitution().getId()))
+            throw new org.springframework.security.access.AccessDeniedException("Nomination belongs to another institution");
+        if(nomination.getStatus()!=NominationStatus.PENDING)
+            throw new IllegalArgumentException("Only pending nominations can be approved");
+        nomination.setStatus(NominationStatus.APPROVED);
+        heroes.save(nomination);
+        xp.award(nomination.getNominee(),100,"Hidden Hero recognition","hero-"+nomination.getId());
+        notifyStudent(nomination.getNominator(),"Your Hidden Hero nomination was approved.");
+        return "redirect:/organizer";
+    }
+    @PostMapping("/heroes/{id}/reject")
+    @Transactional
+    public String rejectHero(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,
+                             @RequestParam(required=false) String reason){
+        User organizer=user(d);
+        OrganizerProfile profile=ownership.requireApprovedOrganizer(organizer);
+        HeroNomination nomination=heroes.findById(id).orElseThrow();
+        if(nomination.getNominee().getInstitution()==null
+                || !profile.getInstitution().getId().equals(nomination.getNominee().getInstitution().getId()))
+            throw new org.springframework.security.access.AccessDeniedException("Nomination belongs to another institution");
+        if(nomination.getStatus()!=NominationStatus.PENDING)
+            throw new IllegalArgumentException("Only pending nominations can be rejected");
+        if(reason!=null && reason.length()>2000)
+            throw new IllegalArgumentException("Review comment cannot exceed 2000 characters");
+        nomination.setStatus(NominationStatus.REJECTED);
+        nomination.setReviewComment(reason==null?null:reason.trim());
+        heroes.save(nomination);
+        notifyStudent(nomination.getNominator(),"Your Hidden Hero nomination was not approved.");
+        return "redirect:/organizer";
+    }
     @PostMapping("/certificates")
+    @Transactional
     public String certificate(@AuthenticationPrincipal UserDetails d,@RequestParam Long eventId,@RequestParam Long studentId,@RequestParam String type){
         Event event=events.findById(eventId).orElseThrow();ownership.requireEventOwner(user(d),event);
-        Certificate c=new Certificate();c.setEvent(event);c.setStudent(users.findById(studentId).orElseThrow());c.setType(type);c.setReference("CERT-"+UUID.randomUUID().toString().substring(0,10).toUpperCase());certificates.save(c);return "redirect:/organizer";
+        User student=users.findById(studentId).orElseThrow();
+        if(!attendance.findByEventAndStudent(event,student).map(Attendance::isPresent).orElse(false))
+            throw new IllegalArgumentException("Certificates can only be issued after verified attendance");
+        if(type==null || type.isBlank() || type.length()>80)
+            throw new IllegalArgumentException("Certificate type must contain 1 to 80 characters");
+        if(certificates.existsByEventAndStudentAndType(event,student,type.trim()))
+            throw new IllegalArgumentException("This certificate has already been issued");
+        Certificate certificate=new Certificate();
+        certificate.setEvent(event);
+        certificate.setStudent(student);
+        certificate.setType(type.trim());
+        certificate.setReference("CERT-"+UUID.randomUUID().toString().substring(0,10).toUpperCase());
+        certificate=certificates.save(certificate);
+        auditLogs.record(user(d),"ORGANIZER_CERTIFICATE_ISSUED","CERTIFICATE",certificate.getId(),
+                "eventId="+event.getId()+";studentId="+student.getId()+";type="+certificate.getType());
+        return "redirect:/organizer/events/"+event.getId()+"/registrations";
+    }
+    private void notifyStudent(User student,String message){
+        Notification notification=new Notification();
+        notification.setRecipient(student);
+        notification.setMessage(message);
+        notifications.save(notification);
     }
 }

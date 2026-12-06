@@ -11,6 +11,7 @@ public class MissionCompletion {
     @ManyToOne(optional=false) private Mission mission;
     @ManyToOne(optional=false) private User student;
     @Column(length=5000) private String evidence;
+    @Column(length=2000) private String reviewComment;
     @Enumerated(EnumType.STRING) private CompletionStatus status = CompletionStatus.PENDING;
     private Instant submittedAt = Instant.now();
 }

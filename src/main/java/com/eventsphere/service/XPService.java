@@ -13,6 +13,10 @@ public class XPService {
     }
     @Transactional
     public void award(User student, int xp, String reason, String rewardKey) {
+        if (xp <= 0) throw new IllegalArgumentException("XP award must be positive");
+        if (rewardKey == null || rewardKey.isBlank())
+            throw new IllegalArgumentException("XP reward key is required");
+        if (transactions.existsByStudentAndRewardKey(student, rewardKey)) return;
         StudentProfile profile = profiles.findByUser(student).orElseThrow();
         XPTransaction transaction = new XPTransaction();
         transaction.setStudent(student); transaction.setXp(xp); transaction.setReason(reason); transaction.setRewardKey(rewardKey);

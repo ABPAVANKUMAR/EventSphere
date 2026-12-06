@@ -6,9 +6,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.util.List;
 
 @Service
 public class RegistrationService {
+    private static final List<RegistrationStatus> CAPACITY_OCCUPYING_STATUSES =
+            List.of(RegistrationStatus.PENDING,RegistrationStatus.APPROVED,RegistrationStatus.CONFIRMED);
     private final RegistrationRepository registrations;
     private final StudentProfileRepository profiles;
     private final NotificationRepository notifications;
@@ -42,7 +45,7 @@ public class RegistrationService {
         Registration registration = new Registration();
         registration.setEvent(event); registration.setStudent(student);
         registration.setReference("EVT-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase());
-        long activeCount=registrations.countByEvent(event);
+        long activeCount=registrations.countByEventAndStatusIn(event,CAPACITY_OCCUPYING_STATUSES);
         RegistrationStatus status=event.getCapacity()>0 && activeCount>=event.getCapacity()
                 ? RegistrationStatus.WAITLISTED : RegistrationStatus.CONFIRMED;
         registration.setStatus(status);
@@ -69,12 +72,9 @@ public class RegistrationService {
         registration.setStatus(RegistrationStatus.CANCELLED);
         registrations.save(registration);
         if(lockedEvent.getCapacity()>0) {
-            long active=registrations.findByEvent(lockedEvent).stream()
-                    .filter(r -> r.getStatus()==RegistrationStatus.CONFIRMED
-                            || r.getStatus()==RegistrationStatus.APPROVED)
-                    .count();
+            long active=registrations.countByEventAndStatusIn(lockedEvent,CAPACITY_OCCUPYING_STATUSES);
             if(active<lockedEvent.getCapacity()) {
-                registrations.findByEventAndStatus(lockedEvent,RegistrationStatus.WAITLISTED).stream().findFirst()
+                registrations.findByEventAndStatusOrderByCreatedAtAsc(lockedEvent,RegistrationStatus.WAITLISTED).stream().findFirst()
                         .ifPresent(waitlisted -> {
                             waitlisted.setStatus(RegistrationStatus.CONFIRMED);
                             registrations.save(waitlisted);

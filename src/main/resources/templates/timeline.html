@@ -1,1 +1,48 @@
-<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Event Time Machine')}"></head><body><nav th:replace="~{fragments :: nav}"></nav><main class="container py-5"><h1>Event Time Machine</h1><div class="row g-4"><div class="col-md-8"><div class="card p-4"><h4>Participation timeline</h4><div th:each="r:${registrations}" class="border-start border-primary ps-3 mb-4"><small th:text="${r.createdAt}"></small><h5 th:text="${r.event.name}"></h5><p th:text="${r.status}"></p></div></div></div><div class="col-md-4"><div class="card p-4"><h4>Achievement summary</h4><p th:text="${xp.size()}+' XP transactions'"></p><p th:text="${registrations.size()}+' event registrations'"></p><p th:text="${certificates.size()}+' certificates available'"></p></div></div></div></main></body></html>
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Event Time Machine')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1>Event Time Machine</h1>
+            <p class="text-muted mb-0">Your participation and achievements, all in one place.</p>
+        </div>
+        <a class="btn btn-primary" th:href="@{/student/timeline/export.csv}">Download CSV</a>
+    </div>
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card p-4">
+                <h4>Participation timeline</h4>
+                <div th:each="r:${registrations}" class="border-start border-primary ps-3 mb-4">
+                    <small th:text="${r.createdAt}"></small>
+                    <h5 th:text="${r.event.name}"></h5>
+                    <p th:text="${r.status}"></p>
+                </div>
+                <p class="text-muted" th:if="${#lists.isEmpty(registrations)}">Your event participation will appear here.</p>
+                <hr/>
+                <p><strong th:text="${attendance.size()}"></strong> attendance records ·
+                    <strong th:text="${winners.size()}"></strong> winner achievements</p>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card p-4">
+                <h4>Achievement summary</h4>
+                <p th:text="${xp.size()}+' XP transactions'"></p>
+                <p th:text="${registrations.size()}+' event registrations'"></p>
+                <p th:text="${certificates.size()}+' certificates available'"></p>
+                <ul class="list-unstyled mb-0">
+                    <li class="mb-3" th:each="certificate:${certificates}">
+                        <strong th:text="${certificate.event.name}"></strong>
+                        <div><small th:text="${certificate.type}+' · '+${certificate.reference}"></small></div>
+                        <a class="btn btn-sm btn-outline-primary mt-2"
+                           th:href="@{'/student/certificates/'+${certificate.reference}+'/download'}">Download certificate</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

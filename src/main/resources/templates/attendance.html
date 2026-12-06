@@ -1,1 +1,63 @@
-<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Manage Registrations')}"></head><body><nav th:replace="~{fragments :: nav}"></nav><main class="container py-5"><h2 th:text="${event.name}+' — Registrations'"></h2><div class="table-wrap card p-3 mt-3"><table class="table"><thead><tr><th>Student</th><th>Reference</th><th>Status</th><th>Attendance</th><th>Action</th></tr></thead><tbody><tr th:each="r:${registrations}"><td th:text="${r.student.fullName}"></td><td th:text="${r.reference}"></td><td th:text="${r.status}"></td><td><form th:action="@{/organizer/attendance}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/><input type="hidden" name="eventId" th:value="${event.id}"/><input type="hidden" name="studentId" th:value="${r.student.id}"/><input type="hidden" name="present" value="true"/><button class="btn btn-sm btn-success">Present</button></form></td><td><form th:action="@{'/organizer/registrations/'+${r.id}+'/approve'}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/><button class="btn btn-sm btn-primary">Approve</button></form></td></tr></tbody></table></div></main></body></html>
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Manage Registrations')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container py-5">
+    <h2 th:text="${event.name}+' — Registrations'"></h2>
+    <div class="table-wrap card p-3 mt-3">
+        <table class="table align-middle">
+            <thead>
+            <tr><th>Student</th><th>Reference</th><th>Status</th><th>Attendance</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="r:${registrations}" th:with="record=${attendanceByStudent[r.student.id]}">
+                <td th:text="${r.student.fullName}"></td>
+                <td th:text="${r.reference}"></td>
+                <td th:text="${r.status}"></td>
+                <td>
+                    <div th:text="${record == null ? 'Not marked' : (record.present ? 'Present' : 'Absent')}"></div>
+                    <form th:if="${r.status.name() == 'CONFIRMED' or r.status.name() == 'APPROVED'}"
+                          th:action="@{/organizer/attendance}" method="post" class="d-flex gap-1 mt-2">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <input type="hidden" name="eventId" th:value="${event.id}"/>
+                        <input type="hidden" name="studentId" th:value="${r.student.id}"/>
+                        <button class="btn btn-sm btn-success" name="present" value="true">Present</button>
+                        <button class="btn btn-sm btn-outline-secondary" name="present" value="false">Absent</button>
+                    </form>
+                </td>
+                <td>
+                    <form th:if="${r.status.name() == 'PENDING'}"
+                          th:action="@{'/organizer/registrations/'+${r.id}+'/approve'}" method="post" class="mb-2">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button class="btn btn-sm btn-primary">Approve registration</button>
+                    </form>
+                    <div th:if="${record != null and record.present}" class="d-grid gap-2">
+                        <form th:action="@{/organizer/winners}" method="post" class="d-flex gap-1">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <input type="hidden" name="eventId" th:value="${event.id}"/>
+                            <input type="hidden" name="studentId" th:value="${r.student.id}"/>
+                            <input class="form-control form-control-sm" name="place" maxlength="80"
+                                   placeholder="Winner place" aria-label="Winner place" required/>
+                            <button class="btn btn-sm btn-outline-warning">Declare winner</button>
+                        </form>
+                        <form th:action="@{/organizer/certificates}" method="post" class="d-flex gap-1">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <input type="hidden" name="eventId" th:value="${event.id}"/>
+                            <input type="hidden" name="studentId" th:value="${r.student.id}"/>
+                            <input class="form-control form-control-sm" name="type" maxlength="80"
+                                   value="Participation" aria-label="Certificate type" required/>
+                            <button class="btn btn-sm btn-outline-primary">Issue certificate</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(registrations)}">
+                <td colspan="5" class="text-muted">No registrations yet.</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>

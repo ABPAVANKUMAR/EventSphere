@@ -5,6 +5,15 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class EventEligibilityService {
+    public boolean isEligible(Event event, StudentProfile profile) {
+        try {
+            requireEligible(event, profile);
+            return true;
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
     public void requireEligible(Event event, StudentProfile profile) {
         if (profile == null) throw new IllegalArgumentException("Student profile is required");
         if (profile.getInstitution() == null || profile.getDepartment() == null)

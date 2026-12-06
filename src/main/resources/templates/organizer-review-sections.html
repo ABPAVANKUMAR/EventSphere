@@ -1,0 +1,59 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="reviews">
+    <section class="card p-4 mt-4">
+        <h3 class="h5">Secret mission submissions</h3>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead><tr><th>Mission</th><th>Student</th><th>Evidence</th><th>Status</th><th>Review</th></tr></thead>
+                <tbody>
+                <tr th:each="completion:${missionCompletions}">
+                    <td th:text="${completion.mission.title}"></td>
+                    <td th:text="${completion.student.fullName}"></td>
+                    <td class="text-break" th:text="${completion.evidence}"></td>
+                    <td th:text="${completion.status}"></td>
+                    <td>
+                        <form class="d-flex flex-column gap-2" th:if="${completion.status.name() == 'PENDING'}"
+                              th:action="@{'/organizer/missions/'+${completion.mission.id}+'/completions/'+${completion.id}+'/approve'}"
+                              method="post">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <button class="btn btn-sm btn-success" type="submit">Approve</button>
+                        </form>
+                        <form class="d-flex flex-column gap-2 mt-2" th:if="${completion.status.name() == 'PENDING'}"
+                              th:action="@{'/organizer/missions/'+${completion.mission.id}+'/completions/'+${completion.id}+'/reject'}"
+                              method="post">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <input class="form-control form-control-sm" name="reason" maxlength="2000" placeholder="Review note"/>
+                            <button class="btn btn-sm btn-outline-danger" type="submit">Reject</button>
+                        </form>
+                        <span class="small text-muted" th:if="${completion.status.name() != 'PENDING'}"
+                              th:text="${completion.reviewComment}"></span>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(missionCompletions)}"><td colspan="5" class="text-muted">No mission submissions to review.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="card p-4 mt-4">
+        <h3 class="h5">Hidden Hero nominations</h3>
+        <div class="row g-3">
+            <div class="col-lg-4" th:each="nomination:${heroes}">
+                <article class="card h-100 p-3">
+                    <h4 class="h6" th:text="${nomination.nominee.fullName}"></h4>
+                    <p th:text="${nomination.reason}"></p>
+                    <span class="badge text-bg-secondary align-self-start" th:text="${nomination.status}"></span>
+                    <div class="d-flex gap-2 mt-3" th:if="${nomination.status.name() == 'PENDING'}">
+                        <form th:action="@{'/organizer/heroes/'+${nomination.id}+'/approve'}" method="post">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <button class="btn btn-sm btn-success" type="submit">Approve</button>
+                        </form>
+                        <form th:action="@{'/organizer/heroes/'+${nomination.id}+'/reject'}" method="post">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <button class="btn btn-sm btn-outline-danger" type="submit">Reject</button>
+                        </form>
+                    </div>
+                </article>
+            </div>
+            <p class="text-muted" th:if="${#lists.isEmpty(heroes)}">No nominations to review.</p>
+        </div>
+    </section>
+</div>
