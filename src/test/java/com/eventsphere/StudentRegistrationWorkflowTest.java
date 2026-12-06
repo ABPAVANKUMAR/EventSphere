@@ -1,6 +1,8 @@
 package com.eventsphere;
 
 import com.eventsphere.entity.Department;
+import com.eventsphere.entity.Event;
+import com.eventsphere.entity.EventStatus;
 import com.eventsphere.entity.Institution;
 import com.eventsphere.entity.StudentProfile;
 import com.eventsphere.entity.User;
@@ -239,28 +241,61 @@ class StudentRegistrationWorkflowTest {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(category.getName())))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"poster\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"brochure\"")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("enctype=\"multipart/form-data\"")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("enctype=\"multipart/form-data\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"action\" value=\"draft\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"action\" value=\"submit\"")));
 
-        mockMvc.perform(eventSubmission("Missing category " + UUID.randomUUID(), organizer, institution, null))
+        mockMvc.perform(eventSubmission("Missing category " + UUID.randomUUID(), organizer, institution, null, "submit"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("event-form"))
                 .andExpect(model().attribute("error", "Select a valid event category."));
 
-        mockMvc.perform(eventSubmission(eventName, organizer, institution, category.getId().toString()))
+        mockMvc.perform(eventSubmission(eventName, organizer, institution, category.getId().toString(), "submit"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/organizer"));
+                .andExpect(redirectedUrlPattern("/organizer/events/*/success"));
 
         var saved=events.findByOrganizer(organizer).stream()
                 .filter(event -> eventName.equals(event.getName()))
                 .findFirst().orElseThrow();
         assertEquals(category.getId(),saved.getCategory().getId());
+        assertEquals(EventStatus.PENDING_APPROVAL, saved.getStatus());
+        mockMvc.perform(get("/organizer/events/" + saved.getId() + "/success")
+                        .with(SecurityMockMvcRequestPostProcessors.user(organizer.getEmail()).roles("ORGANIZER")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("event-submission-success"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Event Submitted Successfully!")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(eventName)))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Pending Admin Approval")));
         mockMvc.perform(get("/events/" + saved.getId()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(category.getName())));
     }
 
+    @Test
+    void organizerCanSubmitAnExistingDraftForApproval() throws Exception {
+        User organizer=users.findByEmail("organizer1@eventsphere.edu").orElseThrow();
+        Institution institution=organizer.getInstitution();
+        var category=categories.findAll().get(0);
+        String eventName="Draft submission "+UUID.randomUUID();
+
+        mockMvc.perform(eventSubmission(eventName, organizer, institution, category.getId().toString(), "draft"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/organizer"));
+        Event draft=events.findByOrganizer(organizer).stream()
+                .filter(event -> eventName.equals(event.getName()))
+                .findFirst().orElseThrow();
+        assertEquals(EventStatus.DRAFT,draft.getStatus());
+
+        mockMvc.perform(post("/organizer/events/" + draft.getId() + "/submit")
+                        .with(csrf())
+                        .with(SecurityMockMvcRequestPostProcessors.user(organizer.getEmail()).roles("ORGANIZER")))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/organizer/events/" + draft.getId() + "/success"));
+        assertEquals(EventStatus.PENDING_APPROVAL,events.findById(draft.getId()).orElseThrow().getStatus());
+    }
+
     private MockHttpServletRequestBuilder eventSubmission(String name, User organizer,
-                                                           Institution institution, String categoryId) {
+                                                           Institution institution, String categoryId, String action) {
         MockHttpServletRequestBuilder request=post("/organizer/events")
                 .with(csrf())
                 .with(SecurityMockMvcRequestPostProcessors.user(organizer.getEmail()).roles("ORGANIZER"))
@@ -284,7 +319,7 @@ class StudentRegistrationWorkflowTest {
                 .param("online","false")
                 .param("registrationFee","0")
                 .param("rules","Test rules")
-                .param("action","submit");
+                .param("action",action);
         return categoryId == null ? request : request.param("categoryId", categoryId);
     }
 

@@ -128,8 +128,14 @@
                     <input class="form-control" type="file" name="brochure" accept=".pdf,application/pdf"/>
                 </div>
             </div>
-            <input type="hidden" name="action" value="submit"/>
-            <button class="btn btn-gradient mt-4">Submit for approval</button>
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <button class="btn btn-outline-secondary" type="submit" name="action" value="draft">
+                    Save draft
+                </button>
+                <button class="btn btn-gradient" type="submit" name="action" value="submit">
+                    Submit for approval
+                </button>
+            </div>
         </form>
     </div>
 </main>

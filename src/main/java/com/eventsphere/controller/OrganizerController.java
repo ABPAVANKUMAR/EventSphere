@@ -80,7 +80,24 @@ public class OrganizerController {
         e.setRegistrationFee(registrationFee);e.setRules(rules);e.setStatus("submit".equals(action)?EventStatus.PENDING_APPROVAL:EventStatus.DRAFT);
         e.setPosterUrl(cloudinaryUploads.uploadPoster(poster));
         e.setBrochureUrl(cloudinaryUploads.uploadBrochure(brochure));
-        events.save(e);return "redirect:/organizer";
+        Event savedEvent = events.save(e);
+
+        if ("submit".equals(action)) {
+            return "redirect:/organizer/events/" + savedEvent.getId() + "/success";
+        }
+        return "redirect:/organizer";
+    }
+    @GetMapping("/events/{id}/success")
+    public String eventSubmissionSuccess(
+            @AuthenticationPrincipal UserDetails d,
+            @PathVariable Long id,
+            Model model) {
+
+        Event event = events.findById(id).orElseThrow();
+        ownership.requireEventOwner(user(d), event);
+
+        model.addAttribute("event", event);
+        return "event-submission-success";
     }
     private void prepareEventForm(Model model){
         model.addAttribute("institutions",institutions.findAll());model.addAttribute("departments",departments.findAll());
@@ -88,10 +105,13 @@ public class OrganizerController {
     }
     @PostMapping("/events/{id}/submit")
     public String submit(@AuthenticationPrincipal UserDetails d,@PathVariable Long id){
-        Event e=events.findById(id).orElseThrow();ownership.requireEventOwner(user(d),e);
-        e.setStatus(EventStatus.PENDING_APPROVAL);events.save(e);return "redirect:/organizer";
+        Event e=events.findById(id).orElseThrow();
+        ownership.requireEventOwner(user(d),e);
+        e.setStatus(EventStatus.PENDING_APPROVAL);
+        Event savedEvent = events.save(e);
+        return "redirect:/organizer/events/" + savedEvent.getId() + "/success";
     }
-    @GetMapping("/events/{id}/registrations")
+@GetMapping("/events/{id}/registrations")
     public String registrations(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,Model m){
         Event e=events.findById(id).orElseThrow();ownership.requireEventOwner(user(d),e);
         m.addAttribute("event",e);m.addAttribute("registrations",registrations.findByEvent(e));return "attendance";
