@@ -2,6 +2,9 @@ package com.eventsphere.controller;
 import com.eventsphere.entity.*;
 import com.eventsphere.repository.*;
 import com.eventsphere.service.XPService;
+import com.eventsphere.service.CloudinaryUploadService;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.IOException;
 import com.eventsphere.service.OwnershipService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -19,16 +22,17 @@ public class OrganizerController {
     private final WinnerRepository winners; private final MissionRepository missions; private final MissionCompletionRepository completions;
     private final HeroNominationRepository heroes; private final CertificateRepository certificates; private final XPService xp;
     private final OwnershipService ownership;
+    private final CloudinaryUploadService cloudinaryUploads;
     private final OrganizerProfileRepository organizerProfiles;
     public OrganizerController(UserRepository users,EventRepository events,InstitutionRepository institutions,DepartmentRepository departments,
             EventCategoryRepository categories,RegistrationRepository registrations,AttendanceRepository attendance,WinnerRepository winners,
             MissionRepository missions,MissionCompletionRepository completions,HeroNominationRepository heroes,
             CertificateRepository certificates,XPService xp,OwnershipService ownership,
-            OrganizerProfileRepository organizerProfiles){
+            OrganizerProfileRepository organizerProfiles, CloudinaryUploadService cloudinaryUploads){
         this.users=users;this.events=events;this.institutions=institutions;this.departments=departments;this.categories=categories;
         this.registrations=registrations;this.attendance=attendance;this.winners=winners;this.missions=missions;
         this.completions=completions;this.heroes=heroes;this.certificates=certificates;this.xp=xp;
-        this.ownership=ownership; this.organizerProfiles=organizerProfiles;
+        this.ownership=ownership; this.organizerProfiles=organizerProfiles; this.cloudinaryUploads=cloudinaryUploads;
     }
     private User user(UserDetails d){return users.findByEmail(d.getUsername()).orElseThrow();}
     @GetMapping public String dashboard(@AuthenticationPrincipal UserDetails d,Model m){
@@ -49,7 +53,8 @@ public class OrganizerController {
             @RequestParam int maxTeamSize,@RequestParam int capacity,@RequestParam LocalDateTime registrationClose,@RequestParam LocalDate eventDate,
             @RequestParam LocalTime startTime,@RequestParam LocalTime endTime,@RequestParam String venue,@RequestParam String city,
             @RequestParam String state,@RequestParam String country,@RequestParam boolean online,@RequestParam(required=false) String meetingLink,
-            @RequestParam double registrationFee,@RequestParam String rules,@RequestParam(required=false) String action){
+            @RequestParam double registrationFee,@RequestParam String rules,@RequestParam(required=false) String action,
+            @RequestParam(required=false) MultipartFile poster,@RequestParam(required=false) MultipartFile brochure) throws IOException {
         Event e=new Event();e.setName(name);e.setShortDescription(shortDescription);e.setFullDescription(fullDescription);
         User organizer=user(d);
         OrganizerProfile profile=organizerProfiles.findByUser(organizer)
@@ -68,6 +73,8 @@ public class OrganizerController {
         e.setRegistrationOpen(LocalDateTime.now());e.setRegistrationClose(registrationClose);e.setEventDate(eventDate);e.setStartTime(startTime);e.setEndTime(endTime);
         e.setVenue(venue);e.setCity(city);e.setState(state);e.setCountry(country);e.setOnline(online);e.setMeetingLink(meetingLink);
         e.setRegistrationFee(registrationFee);e.setRules(rules);e.setStatus("submit".equals(action)?EventStatus.PENDING_APPROVAL:EventStatus.DRAFT);
+        e.setPosterUrl(cloudinaryUploads.uploadPoster(poster));
+        e.setBrochureUrl(cloudinaryUploads.uploadBrochure(brochure));
         events.save(e);return "redirect:/organizer";
     }
     @PostMapping("/events/{id}/submit")

@@ -1,8 +1,8 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:fragment="head(title)"><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title th:text="${title}+' | EventSphere'">EventSphere</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
-<link th:href="@{/css/app.css}" rel="stylesheet"/></head>
+<link th:href="@{/css/app.css}" rel="stylesheet"/><script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script></head>
 <nav th:fragment="nav" class="navbar navbar-expand-lg navbar-dark sticky-top"><div class="container">
 <a class="navbar-brand" th:href="@{/}">Event<span class="text-info">Sphere</span></a><button class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
 <div id="nav" class="collapse navbar-collapse"><ul class="navbar-nav ms-auto align-items-lg-center">
@@ -11,3 +11,4 @@
 <li class="nav-item ms-lg-2" sec:authorize="isAuthenticated()"><a class="btn btn-outline-light btn-sm me-2" sec:authorize="hasRole('STUDENT')" th:href="@{/student}">Dashboard</a><a class="btn btn-outline-light btn-sm me-2" sec:authorize="hasRole('ORGANIZER')" th:href="@{/organizer}">Dashboard</a><a class="btn btn-outline-light btn-sm me-2" sec:authorize="hasRole('INSTITUTION_ADMIN')" th:href="@{/institution}">Institution</a><a class="btn btn-outline-light btn-sm me-2" sec:authorize="hasRole('ADMIN')" th:href="@{/admin}">Dashboard</a><form th:action="@{/logout}" method="post" class="d-inline"><button class="btn btn-danger btn-sm">Logout</button></form></li>
 </ul></div></div></nav>
 </html>
+

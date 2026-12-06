@@ -82,6 +82,7 @@ public class Event {
     private String rules;
 
     private String posterUrl;
+    private String brochureUrl;
     private String contactEmail;
     private String contactPhone;
 
@@ -136,3 +137,4 @@ public class Event {
     @Version
     private long version;
 }
+
