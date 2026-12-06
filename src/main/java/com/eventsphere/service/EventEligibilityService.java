@@ -28,19 +28,36 @@ public class EventEligibilityService {
                 && (profile.getAcademicYear() == null || !event.getEligibleAcademicYears().contains(profile.getAcademicYear())))
             throw new IllegalArgumentException("Academic year is not eligible");
         if (!event.getEligibleCourses().isEmpty()
-                && (profile.getCourse() == null || !event.getEligibleCourses().contains(profile.getCourse().trim())))
+                && (profile.getCourse() == null || event.getEligibleCourses().stream()
+                    .map(this::normalizeCourse)
+                    .filter(eligible -> !eligible.isEmpty())
+                    .noneMatch(eligible -> normalizeCourse(profile.getCourse()).startsWith(eligible))))
             throw new IllegalArgumentException("Course is not eligible");
+        if (!event.getEligibleInstitutions().isEmpty()
+                && !event.getEligibleInstitutions().contains(profile.getInstitution()))
+            throw new IllegalArgumentException("Student institution is not eligible");
+        if (!event.getEligibleDepartments().isEmpty()
+                && !event.getEligibleDepartments().contains(profile.getDepartment()))
+            throw new IllegalArgumentException("Student department is not eligible");
+        if (!event.getEligibleUniversities().isEmpty()
+                && (profile.getInstitution().getUniversity() == null
+                    || !event.getEligibleUniversities().contains(profile.getInstitution().getUniversity())))
+            throw new IllegalArgumentException("Student university is not eligible");
 
         switch (event.getLevel()) {
             case DEPARTMENT -> requireDepartment(event, profile);
             case INTER_DEPARTMENT -> requireInterDepartment(event, profile);
             case INTRA_COLLEGE -> requireIntraCollege(event, profile);
-            case INTER_COLLEGE -> requireInterCollege(event, profile);
+            case INTER_COLLEGE -> { }
             case UNIVERSITY -> requireUniversity(event, profile);
             case STATE -> requireState(event, profile);
             case NATIONAL -> requireNational(event, profile);
-            case INTERNATIONAL -> requireInternational(event, profile);
+            case INTERNATIONAL -> { }
         }
+    }
+
+    private String normalizeCourse(String course) {
+        return course.replaceAll("[^A-Za-z0-9]", "").toLowerCase(java.util.Locale.ROOT);
     }
 
     private void requireDepartment(Event event, StudentProfile profile) {
@@ -53,9 +70,6 @@ public class EventEligibilityService {
     private void requireInterDepartment(Event event, StudentProfile profile) {
         if (!event.getOrganizingInstitution().getId().equals(profile.getInstitution().getId()))
             throw new IllegalArgumentException("Inter-department events are restricted to the organizing institution");
-        if (!event.getEligibleDepartments().isEmpty()
-                && !event.getEligibleDepartments().contains(profile.getDepartment()))
-            throw new IllegalArgumentException("Student department is not eligible");
     }
 
     private void requireIntraCollege(Event event, StudentProfile profile) {
@@ -63,19 +77,10 @@ public class EventEligibilityService {
             throw new IllegalArgumentException("Student is not from the organizing institution");
     }
 
-    private void requireInterCollege(Event event, StudentProfile profile) {
-        if (!event.getEligibleInstitutions().isEmpty()
-                && !event.getEligibleInstitutions().contains(profile.getInstitution()))
-            throw new IllegalArgumentException("Student institution is not eligible");
-    }
-
     private void requireUniversity(Event event, StudentProfile profile) {
         Institution studentInstitution = profile.getInstitution();
         if (studentInstitution.getUniversity() == null)
             throw new IllegalArgumentException("Student institution has no university affiliation");
-        if (!event.getEligibleUniversities().isEmpty()
-                && !event.getEligibleUniversities().contains(studentInstitution.getUniversity()))
-            throw new IllegalArgumentException("Student university is not eligible");
     }
 
     private void requireState(Event event, StudentProfile profile) {
@@ -90,13 +95,4 @@ public class EventEligibilityService {
             throw new IllegalArgumentException("National event is restricted to Indian institutions");
     }
 
-    private void requireInternational(Event event, StudentProfile profile) {
-        if (!event.getEligibleInstitutions().isEmpty()
-                && !event.getEligibleInstitutions().contains(profile.getInstitution()))
-            throw new IllegalArgumentException("Student institution is not eligible");
-        if (!event.getEligibleUniversities().isEmpty()
-                && (profile.getInstitution().getUniversity() == null
-                    || !event.getEligibleUniversities().contains(profile.getInstitution().getUniversity())))
-            throw new IllegalArgumentException("Student university is not eligible");
-    }
 }

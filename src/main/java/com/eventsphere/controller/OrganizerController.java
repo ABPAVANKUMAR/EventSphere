@@ -23,6 +23,7 @@ import java.util.UUID;
 public class OrganizerController {
     private final UserRepository users; private final EventRepository events; private final InstitutionRepository institutions;
     private final DepartmentRepository departments; private final EventCategoryRepository categories;
+    private final UniversityRepository universities;
     private final RegistrationRepository registrations; private final AttendanceRepository attendance;
     private final WinnerRepository winners; private final MissionRepository missions; private final MissionCompletionRepository completions;
     private final HeroNominationRepository heroes; private final CertificateRepository certificates; private final XPService xp;
@@ -33,12 +34,13 @@ public class OrganizerController {
     private final NotificationRepository notifications;
     private final AuditLogService auditLogs;
     public OrganizerController(UserRepository users,EventRepository events,InstitutionRepository institutions,DepartmentRepository departments,
-            EventCategoryRepository categories,RegistrationRepository registrations,AttendanceRepository attendance,WinnerRepository winners,
+            EventCategoryRepository categories,UniversityRepository universities,RegistrationRepository registrations,AttendanceRepository attendance,WinnerRepository winners,
             MissionRepository missions,MissionCompletionRepository completions,HeroNominationRepository heroes,
             CertificateRepository certificates,XPService xp,OwnershipService ownership,
             OrganizerProfileRepository organizerProfiles, CloudinaryUploadService cloudinaryUploads,
             CrowdPulseService crowdPulse, NotificationRepository notifications, AuditLogService auditLogs){
         this.users=users;this.events=events;this.institutions=institutions;this.departments=departments;this.categories=categories;
+        this.universities=universities;
         this.registrations=registrations;this.attendance=attendance;this.winners=winners;this.missions=missions;
         this.completions=completions;this.heroes=heroes;this.certificates=certificates;this.xp=xp;
         this.ownership=ownership; this.organizerProfiles=organizerProfiles; this.cloudinaryUploads=cloudinaryUploads;
@@ -60,37 +62,73 @@ public class OrganizerController {
         return "organizer-dashboard";
     }
     @GetMapping("/events/new") public String newEvent(@AuthenticationPrincipal UserDetails d,Model m){
-        ownership.requireApprovedOrganizer(user(d));
-        prepareEventForm(m);return "event-form";
+        OrganizerProfile profile=ownership.requireApprovedOrganizer(user(d));
+        prepareEventForm(m,profile.getInstitution());return "event-form";
     }
     @PostMapping("/events")
     public String createEvent(@AuthenticationPrincipal UserDetails d,Model model,@RequestParam String name,@RequestParam String shortDescription,
-            @RequestParam String fullDescription,@RequestParam(required=false) Long categoryId,@RequestParam EventLevel level,@RequestParam Long institutionId,
+            @RequestParam String fullDescription,@RequestParam(required=false) Long categoryId,@RequestParam EventLevel level,
             @RequestParam(required=false) Long departmentId,@RequestParam ParticipationType participationType,@RequestParam int minTeamSize,
+            @RequestParam(required=false) java.util.Set<Long> eligibleInstitutionIds,
+            @RequestParam(required=false) java.util.Set<Long> eligibleDepartmentIds,
+            @RequestParam(required=false) java.util.Set<Long> eligibleUniversityIds,
+            @RequestParam(required=false) java.util.Set<Integer> eligibleAcademicYears,
+            @RequestParam(required=false) java.util.Set<String> eligibleCourses,
             @RequestParam int maxTeamSize,@RequestParam int capacity,@RequestParam LocalDateTime registrationClose,@RequestParam LocalDate eventDate,
             @RequestParam LocalTime startTime,@RequestParam LocalTime endTime,@RequestParam String venue,@RequestParam String city,
             @RequestParam String state,@RequestParam String country,@RequestParam boolean online,@RequestParam(required=false) String meetingLink,
             @RequestParam double registrationFee,@RequestParam String rules,@RequestParam(required=false) String action,
             @RequestParam(required=false) MultipartFile poster,@RequestParam(required=false) MultipartFile brochure) throws IOException {
+        User organizer=user(d);
+        OrganizerProfile profile=ownership.requireApprovedOrganizer(organizer);
+        Institution ownedInstitution=profile.getInstitution();
+        if(ownedInstitution==null) throw new org.springframework.security.access.AccessDeniedException("Organizer institution is not assigned");
         EventCategory category = categoryId == null ? null : categories.findById(categoryId).orElse(null);
         if (category == null) {
-            prepareEventForm(model);
+            prepareEventForm(model,ownedInstitution);
             model.addAttribute("error", "Select a valid event category.");
             return "event-form";
         }
+        if (level == EventLevel.DEPARTMENT && departmentId == null) {
+            prepareEventForm(model,ownedInstitution);
+            model.addAttribute("error", "Select the organizing department for a department-level event.");
+            return "event-form";
+        }
         Event e=new Event();e.setName(name);e.setShortDescription(shortDescription);e.setFullDescription(fullDescription);
-        User organizer=user(d);
-        OrganizerProfile profile=organizerProfiles.findByUser(organizer)
-                .orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("Organizer profile is not assigned"));
-        if(!profile.isApproved()) throw new org.springframework.security.access.AccessDeniedException("Organizer account is not approved");
-        Institution ownedInstitution=profile.getInstitution();
-        if(ownedInstitution==null) throw new org.springframework.security.access.AccessDeniedException("Organizer institution is not assigned");
         e.setCategory(category);e.setLevel(level);e.setOrganizingInstitution(ownedInstitution);
         if(departmentId!=null){
             Department department=departments.findById(departmentId).orElseThrow();
             if(!ownedInstitution.getId().equals(department.getInstitution().getId()))
                 throw new org.springframework.security.access.AccessDeniedException("Department belongs to another institution");
             e.setOrganizingDepartment(department);
+        }
+        if (eligibleInstitutionIds != null) {
+            for (Long id : eligibleInstitutionIds) {
+                e.getEligibleInstitutions().add(institutions.findById(id)
+                        .orElseThrow(() -> new IllegalArgumentException("Select only registered eligible institutions.")));
+            }
+        }
+        if (eligibleDepartmentIds != null) {
+            for (Long id : eligibleDepartmentIds) {
+                e.getEligibleDepartments().add(departments.findById(id)
+                        .orElseThrow(() -> new IllegalArgumentException("Select only registered eligible departments.")));
+            }
+        }
+        if (eligibleUniversityIds != null) {
+            for (Long id : eligibleUniversityIds) {
+                e.getEligibleUniversities().add(universities.findById(id)
+                        .orElseThrow(() -> new IllegalArgumentException("Select only registered eligible universities.")));
+            }
+        }
+        if (eligibleAcademicYears != null) {
+            if (eligibleAcademicYears.stream().anyMatch(year -> year == null || year < 1 || year > 8)) {
+                throw new IllegalArgumentException("Eligible academic years must be between 1 and 8.");
+            }
+            e.getEligibleAcademicYears().addAll(eligibleAcademicYears);
+        }
+        if (eligibleCourses != null) {
+            eligibleCourses.stream().map(String::trim).filter(course -> !course.isEmpty())
+                    .forEach(e.getEligibleCourses()::add);
         }
         e.setOrganizer(organizer);e.setParticipationType(participationType);e.setMinTeamSize(minTeamSize);e.setMaxTeamSize(maxTeamSize);e.setCapacity(capacity);
         e.setRegistrationOpen(LocalDateTime.now());e.setRegistrationClose(registrationClose);e.setEventDate(eventDate);e.setStartTime(startTime);e.setEndTime(endTime);
@@ -117,8 +155,12 @@ public class OrganizerController {
         model.addAttribute("event", event);
         return "event-submission-success";
     }
-    private void prepareEventForm(Model model){
+    private void prepareEventForm(Model model,Institution ownedInstitution){
         model.addAttribute("institutions",institutions.findAll());model.addAttribute("departments",departments.findAll());
+        model.addAttribute("organizingDepartments",departments.findAll().stream()
+                .filter(department -> ownedInstitution.getId().equals(department.getInstitution().getId())).toList());
+        model.addAttribute("organizingInstitution",ownedInstitution);
+        model.addAttribute("universities",universities.findAll());
         model.addAttribute("categories",categories.findAll());model.addAttribute("levels",EventLevel.values());
     }
     @PostMapping("/events/{id}/submit")

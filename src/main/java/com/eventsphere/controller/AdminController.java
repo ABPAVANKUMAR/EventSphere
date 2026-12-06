@@ -2,6 +2,8 @@ package com.eventsphere.controller;
 import com.eventsphere.entity.*;
 import com.eventsphere.repository.*;
 import com.eventsphere.service.AuditLogService;
+import com.eventsphere.service.EventPublicationNotificationService;
+import com.eventsphere.service.OrganizerApprovalService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
@@ -15,29 +17,42 @@ public class AdminController {
     private final DepartmentRepository departments; private final EventRepository events; private final OrganizerProfileRepository organizers;
     private final RegistrationRepository registrations; private final EventCategoryRepository categories;
     private final AuditLogService auditLogs;
+    private final EventPublicationNotificationService publicationNotifications;
+    private final OrganizerApprovalService organizerApproval;
     public AdminController(UserRepository users,InstitutionRepository institutions,UniversityRepository universities,DepartmentRepository departments,
             EventRepository events,OrganizerProfileRepository organizers,RegistrationRepository registrations,EventCategoryRepository categories,
-            AuditLogService auditLogs){
+            AuditLogService auditLogs, EventPublicationNotificationService publicationNotifications,
+            OrganizerApprovalService organizerApproval){
         this.users=users;this.institutions=institutions;this.universities=universities;this.departments=departments;this.events=events;
         this.organizers=organizers;this.registrations=registrations;this.categories=categories;
         this.auditLogs=auditLogs;
+        this.publicationNotifications=publicationNotifications;
+        this.organizerApproval=organizerApproval;
     }
     private User user(UserDetails details){return users.findByEmail(details.getUsername()).orElseThrow();}
     @GetMapping public String dashboard(Model m){
         m.addAttribute("users",users.findAll());m.addAttribute("institutions",institutions.findAll());m.addAttribute("universities",universities.findAll());
         m.addAttribute("departments",departments.findAll());m.addAttribute("events",events.findAll());m.addAttribute("registrations",registrations.findAll());
-        m.addAttribute("pendingEvents",events.findByStatus(EventStatus.PENDING_APPROVAL));m.addAttribute("organizers",organizers.findAll());m.addAttribute("categories",categories.findAll());
+        m.addAttribute("pendingEvents",events.findByStatus(EventStatus.PENDING_APPROVAL));m.addAttribute("organizers",organizers.findAll());
+        m.addAttribute("pendingOrganizerApplications",organizers.findAll().stream()
+                .filter(profile -> !profile.isApproved() && profile.getRejectionReason() == null).toList());
+        m.addAttribute("categories",categories.findAll());
         return "admin-dashboard";
     }
     @PostMapping("/events/{id}/approve") @Transactional
     public String approve(@AuthenticationPrincipal UserDetails details,@PathVariable Long id){
-        Event e=events.findById(id).orElseThrow();e.setStatus(EventStatus.APPROVED);e.setRejectionReason(null);events.save(e);
+        Event e=events.findByIdForUpdate(id).orElseThrow();
+        if(e.getStatus()!=EventStatus.PENDING_APPROVAL)
+            throw new IllegalArgumentException("Only pending events can be approved.");
+        e.setStatus(EventStatus.APPROVED);e.setRejectionReason(null);events.save(e);
+        publicationNotifications.notifyEligibleStudents(e);
         auditLogs.record(user(details),"ADMIN_EVENT_APPROVED","EVENT",e.getId(),e.getName());
         return "redirect:/admin";
     }
     @PostMapping("/events/{id}/reject") @Transactional
     public String reject(@AuthenticationPrincipal UserDetails details,@PathVariable Long id,@RequestParam String reason){
-        Event e=events.findById(id).orElseThrow();e.setStatus(EventStatus.REJECTED);e.setRejectionReason(reason);events.save(e);
+        if(reason==null || reason.isBlank()) throw new IllegalArgumentException("A rejection reason is required.");
+        Event e=events.findById(id).orElseThrow();e.setStatus(EventStatus.REJECTED);e.setRejectionReason(reason.trim());events.save(e);
         auditLogs.record(user(details),"ADMIN_EVENT_REJECTED","EVENT",e.getId(),e.getName());
         return "redirect:/admin";
     }
@@ -56,8 +71,14 @@ public class AdminController {
     @PostMapping("/categories") public String category(@RequestParam String name){categories.save(new EventCategory(null,name));return "redirect:/admin";}
     @PostMapping("/organizers/{id}/approve") @Transactional
     public String approveOrganizer(@AuthenticationPrincipal UserDetails details,@PathVariable Long id){
-        OrganizerProfile p=organizers.findById(id).orElseThrow();p.setApproved(true);organizers.save(p);
+        OrganizerProfile p=organizerApproval.approve(id);
         auditLogs.record(user(details),"ADMIN_ORGANIZER_APPROVED","ORGANIZER_PROFILE",p.getId(),p.getUser().getEmail());
+        return "redirect:/admin";
+    }
+    @PostMapping("/organizers/{id}/reject")
+    public String rejectOrganizer(@AuthenticationPrincipal UserDetails details,@PathVariable Long id,@RequestParam String reason){
+        OrganizerProfile p=organizerApproval.reject(id,reason);
+        auditLogs.record(user(details),"ADMIN_ORGANIZER_REJECTED","ORGANIZER_PROFILE",p.getId(),reason.trim());
         return "redirect:/admin";
     }
 }

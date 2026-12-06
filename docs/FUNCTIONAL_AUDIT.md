@@ -20,6 +20,10 @@ The findings below are the original audit baseline and have not all been re-audi
 
 The current local H2 suite has 47 passing tests. These are targeted increments, not evidence that the whole application is complete. Teammate discovery/recommendations, team registration, PDF signatures, MySQL 8.4 integration verification, database migrations, broader audit coverage, complete institution ownership, and production deployment verification remain outstanding. Historical coverage counts and status statements in the baseline sections below do not reflect the latest added tests or code.
 
+### Production-workflow follow-up
+
+The organizer/event reliability pass added pending applications with contact/reason fields, role assignment only after approval, institution-scoped Institution Admin approval through the same role-granting service, and Admin rejection with a reason. Public event details now return not-found for unpublished events. Event forms persist selected institution/department/university/year/course eligibility; Admin publication sends deduplicated in-app notifications only to active eligible student profiles. Notification links open the published event. PDF and common image brochures are signature-checked before Cloudinary upload and are linked only on published detail pages. The H2 suite now has 50 passing tests, including role-grant timing, event visibility, notification eligibility, deduplication, and publication persistence. Production authentication, Railway configuration/database state, Cloudinary uploads, and MySQL migrations remain unverified.
+
 ## Phase 3 remediation progress
 
 - **Stage A — Institution isolation and Institution Admin:** Implemented tenant ownership fields, `INSTITUTION_ADMIN` role and route, institution-scoped dashboard, institution-scoped student/organizer/department/event queries, and institution/department consistency checks. Five service/context tests pass.

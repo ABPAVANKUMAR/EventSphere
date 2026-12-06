@@ -3,6 +3,7 @@ package com.eventsphere.controller;
 import com.eventsphere.entity.*;
 import com.eventsphere.repository.*;
 import com.eventsphere.service.InstitutionScopeService;
+import com.eventsphere.service.OrganizerApprovalService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
@@ -18,16 +19,19 @@ public class InstitutionController {
     private final OrganizerProfileRepository organizers;
     private final DepartmentRepository departments;
     private final EventRepository events;
+    private final OrganizerApprovalService organizerApproval;
 
     public InstitutionController(UserRepository users, InstitutionScopeService scope,
                                  StudentProfileRepository students, OrganizerProfileRepository organizers,
-                                 DepartmentRepository departments, EventRepository events) {
+                                 DepartmentRepository departments, EventRepository events,
+                                 OrganizerApprovalService organizerApproval) {
         this.users = users;
         this.scope = scope;
         this.students = students;
         this.organizers = organizers;
         this.departments = departments;
         this.events = events;
+        this.organizerApproval = organizerApproval;
     }
 
     private User authenticatedUser(UserDetails details) {
@@ -64,8 +68,7 @@ public class InstitutionController {
         Institution institution = scope.requireInstitution(authenticatedUser(details));
         OrganizerProfile organizer = organizers.findById(id).orElseThrow();
         scope.requireInstitutionMatch(authenticatedUser(details), organizer.getInstitution());
-        organizer.setApproved(true);
-        organizers.save(organizer);
+        organizerApproval.approve(id);
         return "redirect:/institution";
     }
 }

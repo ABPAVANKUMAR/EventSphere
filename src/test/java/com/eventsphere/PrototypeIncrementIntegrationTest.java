@@ -2,6 +2,7 @@ package com.eventsphere;
 
 import com.eventsphere.entity.*;
 import com.eventsphere.repository.*;
+import com.eventsphere.service.EventEligibilityService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -41,6 +42,9 @@ class PrototypeIncrementIntegrationTest {
     @Autowired private AuditLogRepository auditLogs;
     @Autowired private OrganizerProfileRepository organizerProfiles;
     @Autowired private RoleRepository roles;
+    @Autowired private NotificationRepository notifications;
+    @Autowired private StudentProfileRepository studentProfiles;
+    @Autowired private EventEligibilityService eventEligibility;
 
     @Test
     void teamInvitationsCanBeAcceptedOrRejectedAndEnforceEventEligibility() throws Exception {
@@ -181,8 +185,23 @@ class PrototypeIncrementIntegrationTest {
                         .with(admin(admin)))
                 .andExpect(status().is3xxRedirection());
         assertEquals(EventStatus.APPROVED,events.findById(approvalEvent.getId()).orElseThrow().getStatus());
+        var eligibleStudentIds=studentProfiles.findAll().stream()
+                .filter(profile -> profile.getUser().isActive())
+                .filter(profile -> profile.getUser().getRoles().stream()
+                        .anyMatch(role -> "STUDENT".equals(role.getName())))
+                .filter(profile -> eventEligibility.isEligible(approvalEvent,profile))
+                .map(profile -> profile.getUser().getId())
+                .collect(java.util.stream.Collectors.toSet());
+        var notifiedStudentIds=notifications.findByEvent(approvalEvent).stream()
+                .map(notification -> notification.getRecipient().getId())
+                .collect(java.util.stream.Collectors.toSet());
+        assertEquals(eligibleStudentIds,notifiedStudentIds);
         assertEquals(1,auditLogs.findByActionAndTargetTypeAndTargetId(
                 "ADMIN_EVENT_APPROVED","EVENT",approvalEvent.getId()).size());
+        mockMvc.perform(post("/admin/events/"+approvalEvent.getId()+"/approve").with(csrf())
+                        .with(admin(admin)))
+                .andExpect(status().isBadRequest());
+        assertEquals(eligibleStudentIds.size(),notifications.findByEvent(approvalEvent).size());
 
         OrganizerProfile pendingOrganizer=new OrganizerProfile();
         User newOrganizer=new User();

@@ -24,5 +24,11 @@ public class OrganizerProfile {
     @ManyToOne
     private Department department;
 
+    @Column(length = 2000)
+    private String applicationReason;
+
+    @Column(length = 2000)
+    private String rejectionReason;
+
     private boolean approved;
 }

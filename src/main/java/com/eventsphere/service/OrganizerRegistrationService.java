@@ -4,7 +4,6 @@ import com.eventsphere.dto.OrganizerRegistrationForm;
 import com.eventsphere.entity.Department;
 import com.eventsphere.entity.Institution;
 import com.eventsphere.entity.OrganizerProfile;
-import com.eventsphere.entity.Role;
 import com.eventsphere.entity.User;
 import com.eventsphere.repository.DepartmentRepository;
 import com.eventsphere.repository.InstitutionRepository;
@@ -53,20 +52,21 @@ public class OrganizerRegistrationService {
             throw new IllegalArgumentException("The selected department does not belong to that institution.");
         }
 
-        Role organizerRole = roles.findByName("ORGANIZER")
+        roles.findByName("ORGANIZER")
                 .orElseThrow(() -> new IllegalStateException("Organizer role has not been initialized."));
         User user = new User();
         user.setFullName(form.getFullName().trim());
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(form.getPassword()));
         user.setInstitution(institution);
-        user.getRoles().add(organizerRole);
+        user.setPhone(form.getPhone().trim());
         user = users.saveAndFlush(user);
 
         OrganizerProfile profile = new OrganizerProfile();
         profile.setUser(user);
         profile.setInstitution(institution);
         profile.setDepartment(department);
+        profile.setApplicationReason(form.getApplicationReason().trim());
         profile.setApproved(false);
         return organizers.saveAndFlush(profile);
     }

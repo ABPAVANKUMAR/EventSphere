@@ -10,6 +10,9 @@
         <form th:action="@{/organizer/events}" method="post" enctype="multipart/form-data">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
             <div class="row g-3">
+                <div class="col-12 text-muted">
+                    Organizing institution: <strong th:text="${organizingInstitution.name}"></strong>
+                </div>
                 <div class="col-md-6">
                     <label class="form-label">Name</label>
                     <input class="form-control" name="name" required/>
@@ -36,16 +39,42 @@
                     </select>
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label">Institution</label>
-                    <select class="form-select" name="institutionId">
+                    <label class="form-label">Department</label>
+                    <select class="form-select" name="departmentId">
+                        <option value="">Not specified</option>
+                        <option th:each="d : ${organizingDepartments}" th:value="${d.id}" th:text="${d.name}"></option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Eligible institutions (optional)</label>
+                    <select class="form-select" name="eligibleInstitutionIds" multiple size="4">
                         <option th:each="i : ${institutions}" th:value="${i.id}" th:text="${i.name}"></option>
                     </select>
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label">Department</label>
-                    <select class="form-select" name="departmentId">
-                        <option value="">Not specified</option>
-                        <option th:each="d : ${departments}" th:value="${d.id}" th:text="${d.name}"></option>
+                    <label class="form-label">Eligible departments (optional)</label>
+                    <select class="form-select" name="eligibleDepartmentIds" multiple size="4">
+                        <option th:each="d : ${departments}" th:value="${d.id}" th:text="${d.institution.name+' · '+d.name}"></option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Eligible universities (optional)</label>
+                    <select class="form-select" name="eligibleUniversityIds" multiple size="4">
+                        <option th:each="u : ${universities}" th:value="${u.id}" th:text="${u.name}"></option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Eligible academic years (optional)</label>
+                    <select class="form-select" name="eligibleAcademicYears" multiple size="4">
+                        <option value="1">Year 1</option><option value="2">Year 2</option>
+                        <option value="3">Year 3</option><option value="4">Year 4</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Eligible courses (optional)</label>
+                    <select class="form-select" name="eligibleCourses" multiple size="4">
+                        <option value="BE">BE</option><option value="BTech">BTech</option>
+                        <option value="ME">ME</option><option value="MTech">MTech</option>
                     </select>
                 </div>
                 <div class="col-md-4">
@@ -124,8 +153,9 @@
                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"/>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label">Event Brochure (PDF)</label>
-                    <input class="form-control" type="file" name="brochure" accept=".pdf,application/pdf"/>
+                    <label class="form-label">Event Brochure (PDF, JPG, PNG or WebP)</label>
+                    <input class="form-control" type="file" name="brochure"
+                           accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"/>
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-2 mt-4">

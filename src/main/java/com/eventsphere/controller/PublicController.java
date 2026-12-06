@@ -253,6 +253,9 @@ public class PublicController {
             Principal principal) {
 
         Event event = events.findById(id).orElseThrow();
+        if (event.getStatus() != EventStatus.APPROVED) {
+            throw new NoSuchElementException("Event not found");
+        }
         model.addAttribute("event", event);
 
         if (principal != null) {

@@ -67,28 +67,45 @@ public class CloudinaryUploadService {
             );
         }
 
-        if (!"application/pdf".equalsIgnoreCase(file.getContentType())) {
+        String contentType = file.getContentType();
+        String normalizedContentType = contentType == null
+                ? ""
+                : contentType.toLowerCase(java.util.Locale.ROOT);
+        if (!"application/pdf".equals(normalizedContentType) && !IMAGE_TYPES.contains(normalizedContentType)) {
             throw new IllegalArgumentException(
-                    "Only PDF brochures are allowed"
+                    "Brochures must be PDF, JPG, PNG or WebP"
             );
         }
 
         byte[] bytes = file.getBytes();
-
-        if (bytes.length < 5
-                || bytes[0] != '%'
-                || bytes[1] != 'P'
-                || bytes[2] != 'D'
-                || bytes[3] != 'F'
-                || bytes[4] != '-') {
-            throw new IllegalArgumentException("Invalid PDF file");
+        boolean validPdf = "application/pdf".equals(normalizedContentType)
+                && bytes.length >= 5
+                && bytes[0] == '%'
+                && bytes[1] == 'P'
+                && bytes[2] == 'D'
+                && bytes[3] == 'F'
+                && bytes[4] == '-';
+        boolean validImage = switch (normalizedContentType) {
+            case "image/jpeg" -> bytes.length >= 3 && (bytes[0] & 0xff) == 0xff
+                    && (bytes[1] & 0xff) == 0xd8 && (bytes[2] & 0xff) == 0xff;
+            case "image/png" -> bytes.length >= 8 && (bytes[0] & 0xff) == 0x89
+                    && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G'
+                    && (bytes[4] & 0xff) == 0x0d && (bytes[5] & 0xff) == 0x0a
+                    && (bytes[6] & 0xff) == 0x1a && (bytes[7] & 0xff) == 0x0a;
+            case "image/webp" -> bytes.length >= 12 && bytes[0] == 'R' && bytes[1] == 'I'
+                    && bytes[2] == 'F' && bytes[3] == 'F' && bytes[8] == 'W'
+                    && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P';
+            default -> false;
+        };
+        if (!validPdf && !validImage) {
+            throw new IllegalArgumentException("Brochure contents do not match a supported PDF or image format");
         }
 
         Map<?, ?> result = cloudinary.uploader().upload(
                 bytes,
                 ObjectUtils.asMap(
                         "folder", "eventsphere/brochures",
-                        "resource_type", "raw",
+                        "resource_type", validPdf ? "raw" : "image",
                         "use_filename", false
                 )
         );

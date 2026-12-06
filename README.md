@@ -53,9 +53,11 @@ Without the `mysql` profile, `application.properties` deliberately uses the in-m
 
 Student registration is a CSRF-protected public POST. A successful response redirects to `/login?registered`; validation errors return the registration page and do not create an account. User and student profile persistence run in a single transaction.
 
-Organizer registration validates the institution/department relationship, creates the user and organizer profile in one transaction, and leaves new organizers pending approval. Required roles and event categories are idempotently initialized on startup for every database profile; demo institutions, accounts, and events are limited to the default development profile.
+Organizer registration validates the institution/department relationship, collects an Indian mobile number and application reason, and creates the user and pending organizer profile in one transaction. Applicants do not receive the `ORGANIZER` role until an Admin or their Institution Admin approves the application. Admins can reject applications with a reason; approval grants the role used by Spring Security. Required roles and event categories are idempotently initialized on startup for every database profile; demo institutions, accounts, and events are limited to the default development profile.
 
 Organizer event creation uses a route-scoped multipart filter before Spring Security so the CSRF filter can read the hidden form token from `multipart/form-data`. CSRF remains enabled; only `POST /organizer/events` is parsed this way before authorization.
+
+Event forms can save eligibility restrictions for institutions, departments, universities, academic years, and courses. Event details and brochures are shown publicly only after Admin approval. Brochures accept PDF, JPG, PNG, or WebP up to 5 MB and are signature-checked before Cloudinary upload. Admin publication creates deduplicated in-app notifications for active students who pass the same server-side eligibility checks used at registration.
 
 Cloudinary uploads require `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. Tests that start the full application context but do not upload files can use non-production placeholder values for these variables.
 
@@ -67,10 +69,13 @@ Capacity checks serialize registrations per event and ignore cancelled/waitliste
 
 ## Tests
 ```powershell
+$env:CLOUDINARY_CLOUD_NAME="placeholder"
+$env:CLOUDINARY_API_KEY="placeholder"
+$env:CLOUDINARY_API_SECRET="placeholder"
 mvn test
 ```
 
-The full test suite uses the default H2 development profile. It does not verify Railway, Cloudinary production credentials, or MySQL-specific persistence.
+The full test suite uses the default H2 development profile. Placeholder Cloudinary values let the test context start; the suite does not upload files. The latest local run passed 50 tests but did not verify Railway, Cloudinary production credentials, or MySQL-specific persistence.
 
 ## Key modules
 - Spring Security with BCrypt and role authorization

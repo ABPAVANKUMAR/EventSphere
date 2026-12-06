@@ -176,16 +176,20 @@ class StudentRegistrationWorkflowTest {
                         .param("email",email)
                         .param("password","TestingPassword-25")
                         .param("institutionId",institution.getId().toString())
-                        .param("departmentId",department.getId().toString()))
+                        .param("departmentId",department.getId().toString())
+                        .param("phone","+919876543210")
+                        .param("applicationReason","I want to organize inclusive technical events."))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login?registered"));
 
         User user=users.findByEmailIgnoreCase(email).orElseThrow();
         var profile=organizerProfiles.findByUser(user).orElseThrow();
         assertFalse(profile.isApproved());
+        assertEquals("I want to organize inclusive technical events.",profile.getApplicationReason());
+        assertEquals("+919876543210",user.getPhone());
         assertEquals(institution.getId(),profile.getInstitution().getId());
         assertEquals(department.getId(),profile.getDepartment().getId());
-        assertTrue(user.getRoles().stream().anyMatch(role -> "ORGANIZER".equals(role.getName())));
+        assertFalse(user.getRoles().stream().anyMatch(role -> "ORGANIZER".equals(role.getName())));
         assertTrue(passwordEncoder.matches("TestingPassword-25",user.getPassword()));
         assertNotEquals("TestingPassword-25",user.getPassword());
     }
@@ -206,13 +210,49 @@ class StudentRegistrationWorkflowTest {
                         .param("email",email)
                         .param("password","TestingPassword-25")
                         .param("institutionId",institution.getId().toString())
-                        .param("departmentId",department.getId().toString()))
+                        .param("departmentId",department.getId().toString())
+                        .param("phone","+919876543210")
+                        .param("applicationReason","I want to organize campus events."))
                 .andExpect(status().isOk())
                 .andExpect(view().name("register-organizer"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
                         "An account with this email already exists.")));
 
         assertEquals(countBefore,users.count());
+    }
+
+    @Test
+    void organizerReceivesRoleOnlyAfterAdminApproval() throws Exception {
+        Institution institution=institutions.findAll().get(0);
+        Department department=departments.findAll().stream()
+                .filter(candidate -> candidate.getInstitution().getId().equals(institution.getId()))
+                .findFirst().orElseThrow();
+        String email="organizer-approval-"+UUID.randomUUID()+"@example.edu";
+        submitOrganizer(email,institution,department);
+        User applicant=users.findByEmailIgnoreCase(email).orElseThrow();
+        var profile=organizerProfiles.findByUser(applicant).orElseThrow();
+        User admin=users.findAll().stream()
+                .filter(candidate -> candidate.getRoles().stream().anyMatch(role -> "ADMIN".equals(role.getName())))
+                .findFirst().orElseThrow();
+
+        assertFalse(profile.isApproved());
+        assertFalse(applicant.getRoles().stream().anyMatch(role -> "ORGANIZER".equals(role.getName())));
+        mockMvc.perform(get("/admin").with(SecurityMockMvcRequestPostProcessors.user(admin.getEmail()).roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin-dashboard"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Pending organizer applications")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(email)));
+        mockMvc.perform(post("/admin/organizers/"+profile.getId()+"/approve")
+                        .with(csrf())
+                        .with(SecurityMockMvcRequestPostProcessors.user(admin.getEmail()).roles("ADMIN")))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin"));
+
+        var approved=organizerProfiles.findById(profile.getId()).orElseThrow();
+        var authenticated=userDetailsService.loadUserByUsername(email);
+        assertTrue(approved.isApproved());
+        assertTrue(authenticated.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ORGANIZER".equals(authority.getAuthority())));
     }
 
     @Test
@@ -291,8 +331,7 @@ class StudentRegistrationWorkflowTest {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(eventName)))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Pending Admin Approval")));
         mockMvc.perform(get("/events/" + saved.getId()))
-                .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString(category.getName())));
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -568,7 +607,9 @@ class StudentRegistrationWorkflowTest {
                         .param("email",email)
                         .param("password","TestingPassword-25")
                         .param("institutionId",institution.getId().toString())
-                        .param("departmentId",department.getId().toString()))
+                        .param("departmentId",department.getId().toString())
+                        .param("phone","+919876543210")
+                        .param("applicationReason","I want to organize campus events."))
                 .andExpect(status().is3xxRedirection());
     }
 
@@ -579,7 +620,8 @@ class StudentRegistrationWorkflowTest {
                         .param("email",email)
                         .param("password","TestingPassword-25")
                         .param("institutionId",institution.getId().toString())
-                        .param("departmentId",department.getId().toString()))
+                        .param("departmentId",department.getId().toString())
+                        .param("phone","+919876543210"))
                 .andExpect(status().is3xxRedirection());
     }
 }

@@ -37,6 +37,12 @@
             </div>
 
             <div class="mb-3">
+                <label class="form-label">Contact phone (Indian mobile)</label>
+                <input class="form-control" type="tel" th:field="*{phone}" maxlength="30" required/>
+                <div class="text-danger" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></div>
+            </div>
+
+            <div class="mb-3">
                 <label class="form-label">Password</label>
                 <input class="form-control" type="password"
                        th:field="*{password}" minlength="8" required/>
@@ -67,6 +73,12 @@
                     </option>
                 </select>
                 <div class="text-danger" th:if="${#fields.hasErrors('departmentId')}" th:errors="*{departmentId}"></div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Why do you want to organize events?</label>
+                <textarea class="form-control" th:field="*{applicationReason}" rows="4" maxlength="2000" required></textarea>
+                <div class="text-danger" th:if="${#fields.hasErrors('applicationReason')}" th:errors="*{applicationReason}"></div>
             </div>
 
             <button type="submit" class="btn btn-gradient w-100">
