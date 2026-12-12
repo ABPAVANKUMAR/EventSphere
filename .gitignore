@@ -23,3 +23,11 @@ application-local.properties
 # OS files
 .DS_Store
 Thumbs.db
+
+# Uploaded files (local dev storage; production uses a Railway volume)
+uploads/
+*.backup
+HashPassword.java
+HashPassword.class
+classpath.txt
+project-structure.txt

@@ -57,9 +57,9 @@ Organizer registration validates the institution/department relationship, collec
 
 Organizer event creation uses a route-scoped multipart filter before Spring Security so the CSRF filter can read the hidden form token from `multipart/form-data`. CSRF remains enabled; only `POST /organizer/events` is parsed this way before authorization.
 
-Event forms can save eligibility restrictions for institutions, departments, universities, academic years, and courses. Event details and brochures are shown publicly only after Admin approval. Brochures accept PDF, JPG, PNG, or WebP up to 5 MB and are signature-checked before Cloudinary upload. Admin publication creates deduplicated in-app notifications for active students who pass the same server-side eligibility checks used at registration.
+Event forms can save eligibility restrictions for institutions, departments, universities, academic years, and courses. Event details and brochures are shown publicly only after Admin approval. Brochures accept PDF, JPG, PNG, or WebP up to 5 MB and are signature-checked before storage. Admin publication creates deduplicated in-app notifications for active students who pass the same server-side eligibility checks used at registration.
 
-Cloudinary uploads require `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. Tests that start the full application context but do not upload files can use non-production placeholder values for these variables.
+Posters and brochures are stored on local disk (no Cloudinary). Set `APP_STORAGE_PATH` (or `STORAGE_PATH`) to control the storage root; default is `./uploads` for development and `/data/uploads` with the `prod` profile. On Railway, mount a persistent volume at `/data` and set `APP_STORAGE_PATH=/data/uploads` so uploads survive redeploys. Files are served through an authorized download endpoint (`/files/posters/...`, `/files/brochures/...`); legacy absolute poster/brochure URLs already stored in the database continue to render unchanged.
 
 Student dashboards now score eligible events against saved category, participation, interest, and skill preferences. Campus XP exposes rank progress and badges derived from earned XP. Missions enforce publication/deadline rules, keep student submissions private, and provide organizer review actions. Hidden Hero nominations are institution-scoped, visible to their nominator and institution reviewers, and review actions award XP once. Team creation is restricted to eligible, approved team events; team leaders can invite eligible active students, who may accept or reject their own invitations. Team-member discovery and team event registration remain unimplemented.
 
@@ -69,13 +69,10 @@ Capacity checks serialize registrations per event and ignore cancelled/waitliste
 
 ## Tests
 ```powershell
-$env:CLOUDINARY_CLOUD_NAME="placeholder"
-$env:CLOUDINARY_API_KEY="placeholder"
-$env:CLOUDINARY_API_SECRET="placeholder"
 mvn test
 ```
 
-The full test suite uses the default H2 development profile. Placeholder Cloudinary values let the test context start; the suite does not upload files. The latest local run passed 52 tests but did not verify Railway, Cloudinary production credentials, or MySQL-specific persistence.
+The full test suite uses the default H2 development profile and needs no secrets. The latest local run passed 67 tests; see `docs/TESTING_REPORT.md`. Railway/MySQL-specific verification is documented in `docs/RAILWAY_DEPLOYMENT.md`.
 
 ## Key modules
 - Spring Security with BCrypt and role authorization

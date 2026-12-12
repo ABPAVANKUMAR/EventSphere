@@ -1,0 +1,32 @@
+# Changelog
+
+## 2026-12-12 — Production stabilization (Cloudinary removal, approval source-of-truth, lifecycle, Railway)
+
+- **Removed Cloudinary entirely** (dependency, config, upload service). New
+  `FileStorageService` stores posters/brochures on local disk / Railway volume
+  (`APP_STORAGE_PATH`, default `./uploads` dev, `/data/uploads` prod) with the same
+  5 MB limit and magic-byte validation; UUID filenames; traversal-safe paths.
+  New `FileController` serves files only for public events / owner / admin.
+  Legacy absolute poster/brochure URLs in the database still render.
+  The app now boots with zero file-storage secrets (previously failed fast without
+  `CLOUDINARY_*`).
+- **Organizer approval:** added explicit `OrganizerProfile.status`
+  (PENDING/APPROVED/REJECTED) as the single source of truth, kept in sync with the
+  legacy boolean + ORGANIZER role. Idempotent startup backfill migrates existing rows.
+  `OwnershipService` and approval flows use the status.
+- **Event lifecycle:** added PUBLISHED, REGISTRATION_OPEN, REGISTRATION_CLOSED, COMPLETED
+  statuses with `isPublic()`/`isRegisterable()` helpers; organizer publish / open /
+  close / complete / cancel actions; registration and public listings use the helpers.
+  Existing statuses and URLs unchanged (PENDING_APPROVAL = submitted, APPROVED = public).
+- **Organizer event edit:** GET/POST `/organizer/events/{id}/edit` machinery (draft/rejected
+  only, optional file replacement, resubmit). Multipart CSRF filter extended to
+  `/organizer/events/*` (CSRF still enforced; test updated to match).
+- **Security/config:** admin self-deactivation guard; friendly 403/500 handling
+  (`error/500.html`); `application-prod.properties` (env-driven MySQL incl. `MYSQL*`
+  reference-variable fallback, H2 console off, Thymeleaf cache on);
+  Actuator health/info only; Dockerfile + `railway.json` healthcheck; GitHub Actions CI.
+- **Tests:** 52 → 67, all passing (`mvn clean package`). New coverage for file storage,
+  file-download authorization, organizer status transitions, lifecycle helpers.
+  Local end-to-end smoke test (register/login/upload/approve/publish/register) passed 16/16.
+- Docs: added PROJECT_AUDIT, IMPLEMENTATION_ROADMAP, ARCHITECTURE, DATABASE_DESIGN,
+  SECURITY_REVIEW, TESTING_REPORT, RAILWAY_DEPLOYMENT, USER_GUIDE, CHANGELOG.
