@@ -35,7 +35,7 @@ public class RegistrationService {
         boolean studentRole=student.getRoles().stream().anyMatch(role -> "STUDENT".equals(role.getName()));
         if(!studentRole) throw new IllegalArgumentException("Only student accounts can register for events");
         if (registrations.findByEventAndStudent(event, student).isPresent()) throw new IllegalArgumentException("Already registered");
-        if (event.getStatus() != EventStatus.APPROVED) throw new IllegalArgumentException("Event is not approved");
+        if (!event.getStatus().isRegisterable()) throw new IllegalArgumentException("Event is not open for registration");
         LocalDateTime now = LocalDateTime.now();
         if (event.getRegistrationOpen() != null && now.isBefore(event.getRegistrationOpen())) throw new IllegalArgumentException("Registration has not opened");
         if (event.getRegistrationClose() != null && now.isAfter(event.getRegistrationClose())) throw new IllegalArgumentException("Registration deadline passed");

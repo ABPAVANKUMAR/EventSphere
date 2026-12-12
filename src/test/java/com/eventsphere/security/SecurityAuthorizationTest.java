@@ -35,7 +35,7 @@ class SecurityAuthorizationTest {
     void organizerMultipartIsParsedBeforeSecurityAndOnlyOnCreateEventRoute() {
         assertTrue(organizerEventMultipartFilter.getOrder() < -100);
         assertEquals(
-                java.util.Set.of("/organizer/events"),
+                java.util.Set.of("/organizer/events", "/organizer/events/*"),
                 organizerEventMultipartFilter.getUrlPatterns());
     }
 

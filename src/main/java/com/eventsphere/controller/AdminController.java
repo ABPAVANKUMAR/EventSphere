@@ -35,7 +35,7 @@ public class AdminController {
         m.addAttribute("departments",departments.findAll());m.addAttribute("events",events.findAll());m.addAttribute("registrations",registrations.findAll());
         m.addAttribute("pendingEvents",events.findByStatus(EventStatus.PENDING_APPROVAL));m.addAttribute("organizers",organizers.findAll());
         m.addAttribute("pendingOrganizerApplications",organizers.findAll().stream()
-                .filter(profile -> !profile.isApproved()).toList());
+                .filter(profile -> !profile.isEffectivelyApproved()).toList());
         m.addAttribute("categories",categories.findAll());
         return "admin-dashboard";
     }
@@ -56,7 +56,10 @@ public class AdminController {
         auditLogs.record(user(details),"ADMIN_EVENT_REJECTED","EVENT",e.getId(),e.getName());
         return "redirect:/admin";
     }
-    @PostMapping("/users/{id}/toggle") public String toggleUser(@PathVariable Long id){User u=users.findById(id).orElseThrow();u.setActive(!u.isActive());users.save(u);return "redirect:/admin";}
+    @PostMapping("/users/{id}/toggle") public String toggleUser(@AuthenticationPrincipal UserDetails details,@PathVariable Long id){
+        User actor=user(details);
+        if(actor.getId().equals(id)) throw new IllegalArgumentException("You cannot deactivate your own admin account.");
+        User u=users.findById(id).orElseThrow();u.setActive(!u.isActive());users.save(u);return "redirect:/admin";}
     @PostMapping("/institutions") public String institution(@RequestParam String name,@RequestParam String code,@RequestParam String institutionType,
             @RequestParam(required=false) Long universityId,@RequestParam String state,@RequestParam String city,@RequestParam String email,@RequestParam(required=false) String website){
         Institution i=new Institution();i.setName(name);i.setCode(code);i.setInstitutionType(institutionType);if(universityId!=null)i.setUniversity(universities.findById(universityId).orElseThrow());

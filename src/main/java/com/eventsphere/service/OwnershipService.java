@@ -16,7 +16,7 @@ public class OwnershipService {
     public OrganizerProfile requireApprovedOrganizer(User organizer) {
         OrganizerProfile profile = organizers.findByUser(organizer)
                 .orElseThrow(() -> new AccessDeniedException("Organizer profile is not assigned"));
-        if (!profile.isApproved()) throw new AccessDeniedException("Organizer account is not approved");
+        if (!profile.isEffectivelyApproved()) throw new AccessDeniedException("Organizer account is not approved");
         if (profile.getInstitution() == null)
             throw new AccessDeniedException("Organizer institution is not assigned");
         return profile;

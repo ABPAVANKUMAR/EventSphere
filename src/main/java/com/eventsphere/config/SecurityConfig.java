@@ -23,7 +23,7 @@ public class SecurityConfig {
         FilterRegistrationBean<MultipartFilter> registration =
                 new FilterRegistrationBean<>(multipartFilter);
         registration.setName("organizerEventMultipartFilter");
-        registration.addUrlPatterns("/organizer/events");
+        registration.addUrlPatterns("/organizer/events", "/organizer/events/*");
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
         return registration;
     }
@@ -34,7 +34,7 @@ public class SecurityConfig {
     @Bean SecurityFilterChain security(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/", "/about", "/login", "/register/**", "/events", "/events/**",
-                        "/institutions", "/universities", "/certificates/verify/**",
+                        "/institutions", "/universities", "/certificates/verify/**", "/files/**", "/actuator/health",
                         "/css/**", "/js/**", "/images/**", "/h2-console/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/register/student", "/register/organizer").permitAll()
                 .requestMatchers(HttpMethod.POST, "/events/*/register").hasRole("STUDENT")

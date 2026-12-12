@@ -31,4 +31,17 @@ public class OrganizerProfile {
     private String rejectionReason;
 
     private boolean approved;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private ApplicationStatus status;
+
+    public boolean isEffectivelyApproved() {
+        return status != null ? status == ApplicationStatus.APPROVED : approved;
+    }
+
+    public void setStatus(ApplicationStatus status) {
+        this.status = status;
+        this.approved = status == ApplicationStatus.APPROVED;
+    }
 }

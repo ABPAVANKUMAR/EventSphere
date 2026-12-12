@@ -70,7 +70,7 @@ public class DataInitializer implements CommandLineRunner {
             User u=createUser("organizer"+i+"@eventsphere.edu","Event Organizer "+i,"password",organizerRole);
             Institution organizerInstitution=i==1?tech:arts;
             u.setInstitution(organizerInstitution); u=users.save(u);
-            OrganizerProfile op=new OrganizerProfile(); op.setUser(u); op.setInstitution(organizerInstitution); op.setApproved(true);
+            OrganizerProfile op=new OrganizerProfile(); op.setUser(u); op.setInstitution(organizerInstitution); op.setStatus(com.eventsphere.entity.ApplicationStatus.APPROVED);
             this.organizers.save(op); organizers.add(u);
         }
         List<User> students=new ArrayList<>();

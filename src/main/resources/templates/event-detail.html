@@ -14,8 +14,11 @@
                 <hr/>
                 <h5>About</h5><p th:text="${event.fullDescription}"></p>
                 <h5>Rules and eligibility</h5><p th:text="${event.rules}"></p>
+                <p th:if="${event.posterUrl != null}">
+                    <img class="img-fluid rounded" th:src="${event.posterUrl.startsWith('http') ? event.posterUrl : '/files/' + event.posterUrl}" alt="Event poster"/>
+                </p>
                 <p th:if="${event.brochureUrl != null}">
-                    <a class="btn btn-outline-primary" th:href="${event.brochureUrl}" target="_blank" rel="noopener">
+                    <a class="btn btn-outline-primary" th:href="${event.brochureUrl.startsWith('http') ? event.brochureUrl : '/files/' + event.brochureUrl}" target="_blank" rel="noopener">
                         View or download event brochure
                     </a>
                 </p>

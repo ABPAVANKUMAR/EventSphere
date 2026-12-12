@@ -2,7 +2,7 @@ package com.eventsphere.controller;
 import com.eventsphere.entity.*;
 import com.eventsphere.repository.*;
 import com.eventsphere.service.XPService;
-import com.eventsphere.service.CloudinaryUploadService;
+import com.eventsphere.service.FileStorageService;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import com.eventsphere.service.OwnershipService;
@@ -28,7 +28,7 @@ public class OrganizerController {
     private final WinnerRepository winners; private final MissionRepository missions; private final MissionCompletionRepository completions;
     private final HeroNominationRepository heroes; private final CertificateRepository certificates; private final XPService xp;
     private final OwnershipService ownership;
-    private final CloudinaryUploadService cloudinaryUploads;
+    private final FileStorageService fileStorage;
     private final OrganizerProfileRepository organizerProfiles;
     private final CrowdPulseService crowdPulse;
     private final NotificationRepository notifications;
@@ -37,13 +37,13 @@ public class OrganizerController {
             EventCategoryRepository categories,UniversityRepository universities,RegistrationRepository registrations,AttendanceRepository attendance,WinnerRepository winners,
             MissionRepository missions,MissionCompletionRepository completions,HeroNominationRepository heroes,
             CertificateRepository certificates,XPService xp,OwnershipService ownership,
-            OrganizerProfileRepository organizerProfiles, CloudinaryUploadService cloudinaryUploads,
+            OrganizerProfileRepository organizerProfiles, FileStorageService fileStorage,
             CrowdPulseService crowdPulse, NotificationRepository notifications, AuditLogService auditLogs){
         this.users=users;this.events=events;this.institutions=institutions;this.departments=departments;this.categories=categories;
         this.universities=universities;
         this.registrations=registrations;this.attendance=attendance;this.winners=winners;this.missions=missions;
         this.completions=completions;this.heroes=heroes;this.certificates=certificates;this.xp=xp;
-        this.ownership=ownership; this.organizerProfiles=organizerProfiles; this.cloudinaryUploads=cloudinaryUploads;
+        this.ownership=ownership; this.organizerProfiles=organizerProfiles; this.fileStorage=fileStorage;
         this.crowdPulse=crowdPulse;
         this.notifications=notifications;
         this.auditLogs=auditLogs;
@@ -134,8 +134,8 @@ public class OrganizerController {
         e.setRegistrationOpen(LocalDateTime.now());e.setRegistrationClose(registrationClose);e.setEventDate(eventDate);e.setStartTime(startTime);e.setEndTime(endTime);
         e.setVenue(venue);e.setCity(city);e.setState(state);e.setCountry(country);e.setOnline(online);e.setMeetingLink(meetingLink);
         e.setRegistrationFee(registrationFee);e.setRules(rules);e.setStatus("submit".equals(action)?EventStatus.PENDING_APPROVAL:EventStatus.DRAFT);
-        e.setPosterUrl(cloudinaryUploads.uploadPoster(poster));
-        e.setBrochureUrl(cloudinaryUploads.uploadBrochure(brochure));
+        e.setPosterUrl(fileStorage.storePoster(poster));
+        e.setBrochureUrl(fileStorage.storeBrochure(brochure));
         Event savedEvent = events.save(e);
 
         if ("submit".equals(action)) {
@@ -338,6 +338,78 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
         auditLogs.record(user(d),"ORGANIZER_CERTIFICATE_ISSUED","CERTIFICATE",certificate.getId(),
                 "eventId="+event.getId()+";studentId="+student.getId()+";type="+certificate.getType());
         return "redirect:/organizer/events/"+event.getId()+"/registrations";
+    }
+    @GetMapping("/events/{id}/edit")
+    public String editEvent(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,Model m){
+        Event e=events.findById(id).orElseThrow(); ownership.requireEventOwner(user(d),e);
+        if(e.getStatus()!=EventStatus.DRAFT && e.getStatus()!=EventStatus.REJECTED)
+            throw new IllegalArgumentException("Only draft or rejected events can be edited");
+        m.addAttribute("event",e);
+        OrganizerProfile profile=ownership.requireApprovedOrganizer(user(d));
+        prepareEventForm(m,profile.getInstitution());
+        return "event-edit";
+    }
+    @PostMapping("/events/{id}")
+    public String updateEvent(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,
+            @RequestParam String name,@RequestParam String shortDescription,@RequestParam String fullDescription,
+            @RequestParam LocalDateTime registrationClose,@RequestParam LocalDate eventDate,
+            @RequestParam LocalTime startTime,@RequestParam LocalTime endTime,@RequestParam String venue,
+            @RequestParam String city,@RequestParam String state,@RequestParam String country,
+            @RequestParam boolean online,@RequestParam(required=false) String meetingLink,
+            @RequestParam double registrationFee,@RequestParam String rules,@RequestParam int capacity,
+            @RequestParam(required=false) String action,
+            @RequestParam(required=false) MultipartFile poster,@RequestParam(required=false) MultipartFile brochure) throws IOException {
+        Event e=events.findById(id).orElseThrow(); ownership.requireEventOwner(user(d),e);
+        if(e.getStatus()!=EventStatus.DRAFT && e.getStatus()!=EventStatus.REJECTED)
+            throw new IllegalArgumentException("Only draft or rejected events can be edited");
+        e.setName(name); e.setShortDescription(shortDescription); e.setFullDescription(fullDescription);
+        e.setRegistrationClose(registrationClose); e.setEventDate(eventDate); e.setStartTime(startTime); e.setEndTime(endTime);
+        e.setVenue(venue); e.setCity(city); e.setState(state); e.setCountry(country); e.setOnline(online);
+        e.setMeetingLink(meetingLink); e.setRegistrationFee(registrationFee); e.setRules(rules); e.setCapacity(capacity);
+        String newPoster=fileStorage.storePoster(poster);
+        if(newPoster!=null) e.setPosterUrl(newPoster);
+        String newBrochure=fileStorage.storeBrochure(brochure);
+        if(newBrochure!=null) e.setBrochureUrl(newBrochure);
+        if("submit".equals(action)) e.setStatus(EventStatus.PENDING_APPROVAL);
+        Event saved=events.save(e);
+        if("submit".equals(action)) return "redirect:/organizer/events/"+saved.getId()+"/success";
+        return "redirect:/organizer";
+    }
+    @PostMapping("/events/{id}/publish")
+    public String publishEvent(@AuthenticationPrincipal UserDetails d,@PathVariable Long id){
+        return transition(d,id,EventStatus.PUBLISHED,java.util.Set.of(EventStatus.APPROVED),
+                "Only admin-approved events can be published by the organizer");
+    }
+    @PostMapping("/events/{id}/open-registration")
+    public String openRegistration(@AuthenticationPrincipal UserDetails d,@PathVariable Long id){
+        return transition(d,id,EventStatus.REGISTRATION_OPEN,java.util.Set.of(EventStatus.APPROVED,EventStatus.PUBLISHED),
+                "Registration can only be opened for approved or published events");
+    }
+    @PostMapping("/events/{id}/close-registration")
+    public String closeRegistration(@AuthenticationPrincipal UserDetails d,@PathVariable Long id){
+        return transition(d,id,EventStatus.REGISTRATION_CLOSED,
+                java.util.Set.of(EventStatus.APPROVED,EventStatus.PUBLISHED,EventStatus.REGISTRATION_OPEN),
+                "Registration can only be closed for an open event");
+    }
+    @PostMapping("/events/{id}/complete")
+    public String completeEvent(@AuthenticationPrincipal UserDetails d,@PathVariable Long id){
+        return transition(d,id,EventStatus.COMPLETED,
+                java.util.Set.of(EventStatus.APPROVED,EventStatus.PUBLISHED,EventStatus.REGISTRATION_OPEN,EventStatus.REGISTRATION_CLOSED),
+                "Only a live event can be marked completed");
+    }
+    @PostMapping("/events/{id}/cancel")
+    public String cancelEvent(@AuthenticationPrincipal UserDetails d,@PathVariable Long id){
+        Event e=events.findById(id).orElseThrow(); ownership.requireEventOwner(user(d),e);
+        if(e.getStatus()==EventStatus.COMPLETED || e.getStatus()==EventStatus.CANCELLED)
+            throw new IllegalArgumentException("This event can no longer be cancelled");
+        e.setStatus(EventStatus.CANCELLED); events.save(e);
+        return "redirect:/organizer";
+    }
+    private String transition(UserDetails d,Long id,EventStatus target,java.util.Set<EventStatus> allowed,String message){
+        Event e=events.findById(id).orElseThrow(); ownership.requireEventOwner(user(d),e);
+        if(!allowed.contains(e.getStatus())) throw new IllegalArgumentException(message);
+        e.setStatus(target); events.save(e);
+        return "redirect:/organizer";
     }
     private void notifyStudent(User student,String message){
         Notification notification=new Notification();

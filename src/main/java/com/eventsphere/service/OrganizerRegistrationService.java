@@ -67,7 +67,7 @@ public class OrganizerRegistrationService {
         profile.setInstitution(institution);
         profile.setDepartment(department);
         profile.setApplicationReason(form.getApplicationReason().trim());
-        profile.setApproved(false);
+        profile.setStatus(com.eventsphere.entity.ApplicationStatus.PENDING);
         return organizers.saveAndFlush(profile);
     }
 }

@@ -1,5 +1,6 @@
 package com.eventsphere.service;
 
+import com.eventsphere.entity.ApplicationStatus;
 import com.eventsphere.entity.OrganizerProfile;
 import com.eventsphere.entity.Role;
 import com.eventsphere.repository.OrganizerProfileRepository;
@@ -23,7 +24,7 @@ public class OrganizerApprovalService {
         Role organizerRole = roles.findByName("ORGANIZER")
                 .orElseThrow(() -> new IllegalStateException("Organizer role has not been initialized."));
         profile.getUser().getRoles().add(organizerRole);
-        profile.setApproved(true);
+        profile.setStatus(ApplicationStatus.APPROVED);
         profile.setRejectionReason(null);
         return organizers.save(profile);
     }
@@ -34,11 +35,11 @@ public class OrganizerApprovalService {
             throw new IllegalArgumentException("A rejection reason is required.");
         }
         OrganizerProfile profile = organizers.findById(profileId).orElseThrow();
-        if (profile.isApproved()) {
+        if (profile.isEffectivelyApproved()) {
             throw new IllegalArgumentException("An approved organizer cannot be rejected as a pending applicant.");
         }
         profile.getUser().getRoles().removeIf(role -> "ORGANIZER".equals(role.getName()));
-        profile.setApproved(false);
+        profile.setStatus(ApplicationStatus.REJECTED);
         profile.setRejectionReason(reason.trim());
         return organizers.save(profile);
     }

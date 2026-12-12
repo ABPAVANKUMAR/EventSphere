@@ -61,12 +61,15 @@ public class StudentController {
         this.campusXP=campusXP;
     }
     private User user(UserDetails d){return users.findByEmail(d.getUsername()).orElseThrow();}
+    static java.util.List<EventStatus> publicEventStatuses(){
+        return java.util.List.of(EventStatus.APPROVED,EventStatus.PUBLISHED,EventStatus.REGISTRATION_OPEN,EventStatus.REGISTRATION_CLOSED);
+    }
     @GetMapping @Transactional(readOnly=true)
     public String dashboard(@AuthenticationPrincipal UserDetails d,Model m){
         User u=user(d); StudentProfile p=profiles.findByUser(u).orElse(null);
         m.addAttribute("student",u);m.addAttribute("profile",p);m.addAttribute("registrations",registrations.findByStudent(u));
         m.addAttribute("notifications",notifications.findByRecipientOrderByCreatedAtDesc(u));
-        m.addAttribute("recommended",recommendations.recommend(events.findByStatus(EventStatus.APPROVED),p,4));
+        m.addAttribute("recommended",recommendations.recommend(events.findByStatusIn(publicEventStatuses()),p,4));
         return "student-dashboard";
     }
     @GetMapping("/registrations") public String registrations(@AuthenticationPrincipal UserDetails d,Model m){
@@ -244,7 +247,7 @@ public class StudentController {
                 .toList());
         m.addAttribute("receivedInvitations",teamInvitations.findByInviteeAndStatusOrderByCreatedAtDesc(
                 student,TeamInvitationStatus.PENDING));
-        m.addAttribute("teamEvents",events.findByStatus(EventStatus.APPROVED).stream()
+        m.addAttribute("teamEvents",events.findByStatusIn(publicEventStatuses()).stream()
                 .filter(event -> event.getParticipationType()==ParticipationType.TEAM)
                 .toList());
         return "teams";
@@ -256,7 +259,7 @@ public class StudentController {
         StudentProfile profile=profiles.findByUser(student)
                 .orElseThrow(() -> new IllegalArgumentException("Student profile is required"));
         Event event=events.findById(eventId).orElseThrow();
-        if(event.getStatus()!=EventStatus.APPROVED || event.getParticipationType()!=ParticipationType.TEAM)
+        if(!event.getStatus().isPublic() || event.getParticipationType()!=ParticipationType.TEAM)
             throw new IllegalArgumentException("Teams can only be created for approved team events");
         if(event.getMinTeamSize()<2 || event.getMaxTeamSize()<event.getMinTeamSize())
             throw new IllegalArgumentException("Event team size rules are invalid");
@@ -370,7 +373,7 @@ public class StudentController {
     }
 
     private void requireInvitableTeam(Event event) {
-        if(event.getStatus()!=EventStatus.APPROVED || event.getParticipationType()!=ParticipationType.TEAM)
+        if(!event.getStatus().isPublic() || event.getParticipationType()!=ParticipationType.TEAM)
             throw new IllegalArgumentException("Invitations are only available for approved team events");
         if(event.getMinTeamSize()<2 || event.getMaxTeamSize()<event.getMinTeamSize())
             throw new IllegalArgumentException("Event team size rules are invalid");

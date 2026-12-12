@@ -26,7 +26,7 @@ public class EventPublicationNotificationService {
 
     @Transactional
     public int notifyEligibleStudents(Event event) {
-        if (event.getStatus() != EventStatus.APPROVED) {
+        if (!event.getStatus().isPublic()) {
             throw new IllegalArgumentException("Only published events can notify students.");
         }
 

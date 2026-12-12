@@ -26,7 +26,7 @@ public class EventRecommendationService {
         if (profile == null || limit <= 0) return List.of();
 
         return events.stream()
-                .filter(event -> event.getStatus() == EventStatus.APPROVED)
+                .filter(event -> event.getStatus().isPublic())
                 .filter(event -> eligibility.isEligible(event, profile))
                 .map(event -> score(event, profile))
                 .filter(recommendation -> recommendation.score() > 0)

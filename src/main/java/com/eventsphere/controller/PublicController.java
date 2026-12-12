@@ -76,9 +76,14 @@ public class PublicController {
         this.organizerRegistrationService = organizerRegistrationService;
     }
 
+    static java.util.List<EventStatus> publicEventStatuses() {
+        return java.util.List.of(EventStatus.APPROVED, EventStatus.PUBLISHED,
+                EventStatus.REGISTRATION_OPEN, EventStatus.REGISTRATION_CLOSED);
+    }
+
     @GetMapping("/")
     public String home(Authentication auth, Model model) {
-        model.addAttribute("events", events.findByStatus(EventStatus.APPROVED));
+        model.addAttribute("events", events.findByStatusIn(publicEventStatuses()));
 
         if (auth != null) {
             if (auth.getAuthorities().stream()
@@ -214,7 +219,7 @@ public class PublicController {
             @RequestParam(required = false) String search,
             Model model) {
 
-        List<Event> result = events.findByStatus(EventStatus.APPROVED)
+        List<Event> result = events.findByStatusIn(publicEventStatuses())
                 .stream()
                 .filter(e ->
                         (level == null || level.isBlank()
@@ -253,7 +258,7 @@ public class PublicController {
             Principal principal) {
 
         Event event = events.findById(id).orElseThrow();
-        if (event.getStatus() != EventStatus.APPROVED) {
+        if (!event.getStatus().isPublic()) {
             throw new NoSuchElementException("Event not found");
         }
         model.addAttribute("event", event);
