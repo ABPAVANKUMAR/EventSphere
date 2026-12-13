@@ -5,17 +5,34 @@
 <nav th:replace="~{fragments :: nav}"></nav>
 <div class="container-fluid">
     <div class="row">
-        <aside class="col-md-2 sidebar p-3">
-            <h5>Administration</h5>
+        <aside class="col-md-2 sidebar sidebar--admin p-3">
+            <span class="role-pill role-pill--admin">Admin</span>
+            <h5 class="mt-2">Administration</h5>
             <a th:href="@{/admin}">Overview</a>
+            <div class="side-label">Review queue</div>
+            <a th:href="@{/admin/events/approvals}">Event approvals</a>
+            <a th:href="@{/admin}">Organizer applications</a>
+            <a th:href="@{/admin/audit-log}">Audit log</a>
+            <div class="side-label">Platform</div>
+            <a th:href="@{/universities}">Universities</a>
+            <a th:href="@{/institutions}">Institutions</a>
+            <a th:href="@{/leaderboard}">Leaderboard</a>
         </aside>
         <main class="col-md-10 p-4">
-            <h2>Platform administration</h2>
+            <section class="dashboard-hero dashboard-hero--admin mb-4">
+                <p class="mb-1 fw-bold text-uppercase small" style="letter-spacing:.12em">Admin workspace</p>
+                <h2 class="fw-bold mb-1">Platform administration</h2>
+                <p class="mb-0">Approve events, review organizers, verify institutions and universities, and keep an auditable record of every decision.</p>
+            </section>
             <div class="row g-3">
-                <div class="col-md-3"><div class="card stat p-3"><small>Users</small><h3 th:text="${users.size()}"></h3></div></div>
-                <div class="col-md-3"><div class="card stat p-3"><small>Institutions</small><h3 th:text="${institutions.size()}"></h3></div></div>
-                <div class="col-md-3"><div class="card stat p-3"><small>Events</small><h3 th:text="${events.size()}"></h3></div></div>
-                <div class="col-md-3"><div class="card stat p-3"><small>Registrations</small><h3 th:text="${registrations.size()}"></h3></div></div>
+                <div class="col-md-3"><div class="card stat stat--admin p-3 h-100"><span class="stat-icon">Us</span><small>Users</small><h3 th:text="${users.size()}" data-count></h3></div></div>
+                <div class="col-md-3"><div class="card stat stat--admin p-3 h-100"><span class="stat-icon">In</span><small>Institutions</small><h3 th:text="${institutions.size()}" data-count></h3></div></div>
+                <div class="col-md-3"><div class="card stat stat--admin p-3 h-100"><span class="stat-icon">Ev</span><small>Events</small><h3 th:text="${events.size()}" data-count></h3></div></div>
+                <div class="col-md-3"><div class="card stat stat--admin p-3 h-100"><span class="stat-icon">Rg</span><small>Registrations</small><h3 th:text="${registrations.size()}" data-count></h3></div></div>
+            </div>
+            <div class="alert alert-warning mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2" th:if="${!pendingEvents.empty}">
+                <span><strong th:text="${pendingEvents.size()+' event(s) awaiting approval.'}">Pending</strong> Review scope, venue and eligibility before publishing.</span>
+                <a class="btn btn-sm btn-warning" th:href="@{/admin/events/approvals}">Open Event Approval Management</a>
             </div>
 
             <h4 class="mt-5">Organizer applications requiring review</h4>
@@ -52,7 +69,11 @@
                 </table>
             </div>
 
-            <h4 class="mt-5">Pending event approvals</h4>
+            <div class="d-flex flex-wrap justify-content-between align-items-center mt-5 mb-2">
+                <h4 class="mb-0">Pending event approvals</h4>
+                <a class="btn btn-outline-primary btn-sm" th:href="@{/admin/events/approvals}">Open approval workspace</a>
+            </div>
+            <p class="text-muted small">Full review — metadata, scope, approve / reject with reason — lives in the dedicated Event Approval Management page so the queue stays focused.</p>
             <div class="card p-3 table-wrap">
                 <table class="table">
                     <thead><tr><th>Event</th><th>Organizer</th><th>Actions</th></tr></thead>
@@ -104,7 +125,7 @@
                     <td th:text="${i.university!=null?i.university.name:'Not set'}"></td>
                     <td><span class="badge badge-verified" th:if="${i.verified}">Verified</span><span class="badge bg-secondary" th:unless="${i.verified}">Not verified</span>
                         <div class="verified-note" th:if="${i.verified and i.verifiedBy!=null}" th:text="${'by '+i.verifiedBy+' · '+#temporals.format(i.verifiedAt,'dd MMM yyyy')}"></div></td>
-                    <td><form th:if="${!i.verified}" th:action="@{'/admin/institutions/'+${i.id}+'/verify'}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/><button class="btn btn-sm btn-success">Verify institution</button></form></td>
+                    <td><form th:if="${!i.verified}" th:action="@{'/admin/institutions/'+${i.id}+'/verify'}" method="post" data-confirm="Verify this institution? It will show a verified badge on public pages."><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/><button class="btn btn-sm btn-success">Verify institution</button></form></td>
                 </tr><tr th:if="${#lists.isEmpty(allInstitutions)}"><td colspan="5" class="text-muted">No institutions registered yet.</td></tr></tbody>
             </table></div>
 
@@ -115,7 +136,7 @@
                     <td><span th:text="${u.name}"></span><br/><small class="text-muted" th:text="${u.code}"></small></td>
                     <td th:text="${u.location+(u.state!=null?', '+u.state:'')}"></td>
                     <td><span class="badge badge-verified" th:if="${u.verified}">Verified</span><span class="badge bg-secondary" th:unless="${u.verified}">Not verified</span></td>
-                    <td><form th:if="${!u.verified}" th:action="@{'/admin/universities/'+${u.id}+'/verify'}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/><button class="btn btn-sm btn-success">Verify university</button></form></td>
+                    <td><form th:if="${!u.verified}" th:action="@{'/admin/universities/'+${u.id}+'/verify'}" method="post" data-confirm="Verify this university? It will show a verified badge on public pages."><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/><button class="btn btn-sm btn-success">Verify university</button></form></td>
                 </tr></tbody>
             </table></div>
 
@@ -123,10 +144,11 @@
             <div class="card p-3 table-wrap"><table class="table">
                 <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Action</th></tr></thead>
                 <tbody><tr th:each="u:${users}"><td th:text="${u.fullName}"></td><td th:text="${u.email}"></td><td th:text="${u.active?'Active':'Suspended'}"></td>
-                <td><form th:action="@{'/admin/users/'+${u.id}+'/toggle'}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/><button class="btn btn-sm btn-warning">Toggle</button></form></td></tr></tbody>
+                <td><form th:action="@{'/admin/users/'+${u.id}+'/toggle'}" method="post" data-confirm="Toggle this user's active status? They will be signed out / able to sign in accordingly."><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/><button class="btn btn-sm btn-warning">Toggle</button></form></td></tr></tbody>
             </table></div>
         </main>
     </div>
 </div>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

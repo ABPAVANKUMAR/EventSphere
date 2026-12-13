@@ -60,6 +60,9 @@ public class OrganizerController {
         m.addAttribute("missions",ownedMissions);
         m.addAttribute("missionCompletions",completions.findByMissionInOrderBySubmittedAtDesc(ownedMissions));
         m.addAttribute("registrations",registrations.findByEventIn(ownedEvents));
+        m.addAttribute("liveEventCount",ownedEvents.stream().filter(e -> e.getStatus().isPublic()).count());
+        m.addAttribute("pendingEventCount",ownedEvents.stream().filter(e -> e.getStatus()==EventStatus.PENDING_APPROVAL).count());
+        m.addAttribute("attentionEventCount",ownedEvents.stream().filter(e -> e.getStatus()==EventStatus.DRAFT || e.getStatus()==EventStatus.REJECTED).count());
         m.addAttribute("heroes",heroes.findByNominee_Institution(profile.getInstitution()));
         return "organizer-dashboard";
     }

@@ -7,11 +7,18 @@
     <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
     <div class="row g-4">
         <div class="col-lg-8">
-            <div class="theme-banner mb-4" th:attr="data-category=${event.category.name}">
-                <span class="badge bg-light text-dark" th:text="${event.category.name}"></span>
-                <h1 class="fw-bold mt-2 mb-1" th:text="${event.name}"></h1>
-                <p class="mb-0" th:text="${event.organizingInstitution.name}+' · '+${#temporals.format(event.eventDate,'dd MMM yyyy')}"></p>
-                <p class="mb-0 small" th:if="${event.organizingInstitution.university != null}" th:text="${'University: '+event.organizingInstitution.university.name}"></p>
+            <div class="theme-banner mb-4 poster-placeholder" th:attr="data-category=${event.category.name}" style="min-height:210px;display:block">
+                <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap position-relative" style="z-index:2">
+                    <div>
+                        <span class="badge bg-light text-dark" th:text="${event.category.name}"></span>
+                        <span class="badge status-badge" th:attr="data-status=${event.status.name()}" th:text="${event.status}">Status</span>
+                        <h1 class="fw-bold mt-2 mb-1" th:text="${event.name}"></h1>
+                        <p class="mb-0" th:text="${event.organizingInstitution.name}+' · '+${#temporals.format(event.eventDate,'dd MMM yyyy')}+' · '+${event.venue}"></p>
+                        <p class="mb-0 small" th:if="${event.organizingInstitution.university != null}" th:text="${'University: '+event.organizingInstitution.university.name}"></p>
+                        <p class="mb-0 small" th:if="${event.organizingInstitution.verified}"><span class="badge badge-verified">Verified institution</span></p>
+                    </div>
+                    <span class="poster-date position-static"><small th:text="${#temporals.format(event.eventDate,'MMM')}">Date</small><span class="fs-3" th:text="${#temporals.format(event.eventDate,'d')}">1</span></span>
+                </div>
             </div>
             <div class="card p-4">
                 <span class="badge badge-level" th:text="${event.level}"></span>
@@ -41,8 +48,12 @@
                     <dt class="col-5">Venue</dt><dd class="col-7" th:text="${event.venue}"></dd>
                     <dt class="col-5">Mode</dt><dd class="col-7" th:text="${event.online?'Online':'Offline'}"></dd>
                     <dt class="col-5">Fee</dt><dd class="col-7" th:text="${event.registrationFee==0?'Free':'₹'+event.registrationFee}"></dd>
-                    <dt class="col-5">Capacity</dt><dd class="col-7" th:text="${event.capacity}"></dd>
+                    <dt class="col-5">Capacity</dt><dd class="col-7" th:text="${event.capacity==0?'Unlimited':event.capacity}"></dd>
+                    <dt class="col-5">Registered</dt><dd class="col-7" th:text="${registeredCount != null ? registeredCount : '—'}"></dd>
+                    <dt class="col-5">Seats left</dt><dd class="col-7" th:text="${event.capacity==0 ? 'Unlimited' : (registeredCount != null ? event.capacity - registeredCount : '—')}"></dd>
                 </dl>
+                <div class="seat-bar mb-3" th:if="${event.capacity &gt; 0 and registeredCount != null}"><span th:style="'width:'+${(registeredCount*100/event.capacity)}+'%'"></span></div>
+                <p class="small text-muted">After registering you receive a signed Event QR Pass for venue check-in.</p>
                 <div sec:authorize="hasRole('STUDENT')">
                     <div th:if="${registered}" class="alert alert-success">You are registered.</div>
                     <form th:unless="${registered}" th:action="@{'/events/'+${event.id}+'/register'}" method="post">
@@ -55,5 +66,6 @@
         </div>
     </div>
 </main>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

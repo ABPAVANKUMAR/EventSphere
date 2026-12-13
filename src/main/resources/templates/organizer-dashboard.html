@@ -1,2 +1,82 @@
-<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Organizer Dashboard')}"></head><body><nav th:replace="~{fragments :: nav}"></nav><div class="container-fluid"><div class="row"><aside class="col-md-2 sidebar p-3"><h5>Organizer Hub</h5><a th:href="@{/organizer}">Dashboard</a><a th:href="@{/organizer/events/new}">Create event</a></aside><main class="col-md-10 p-4"><h2>Organizer dashboard</h2><div class="row g-3"><div class="col-md-3"><div class="card stat p-3"><small>Events</small><h3 th:text="${events.size()}"></h3></div></div><div class="col-md-3"><div class="card stat p-3"><small>Registrations</small><h3 th:text="${registrations.size()}"></h3></div></div></div><div class="d-flex justify-content-between mt-5 mb-3"><h4>My events</h4><a class="btn btn-primary" th:href="@{/organizer/events/new}">Create event</a></div><div class="table-wrap card p-3"><table class="table"><thead><tr><th>Name</th><th>Level</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr th:each="e:${events}"><td th:text="${e.name}"></td><td th:text="${e.level}"></td><td th:text="${e.status}"></td><td class="d-flex gap-2 flex-wrap"><a class="btn btn-sm btn-outline-primary" th:href="@{'/organizer/events/'+${e.id}+'/registrations'}">Manage</a><a class="btn btn-sm btn-outline-secondary" th:href="@{'/organizer/events/'+${e.id}+'/analytics'}">CrowdPulse</a><a class="btn btn-sm btn-outline-warning" th:if="${e.status.name()=='DRAFT' or e.status.name()=='REJECTED'}" th:href="@{'/organizer/events/'+${e.id}+'/edit'}">Edit</a><form class="d-inline" th:if="${e.status.name()=='APPROVED'}" th:action="@{'/organizer/events/'+${e.id}+'/publish'}" method="post"><button class="btn btn-sm btn-success">Publish</button></form><form class="d-inline" th:if="${e.status.name()=='APPROVED' or e.status.name()=='PUBLISHED'}" th:action="@{'/organizer/events/'+${e.id}+'/open-registration'}" method="post"><button class="btn btn-sm btn-success">Open registration</button></form><form class="d-inline" th:if="${e.status.name()=='REGISTRATION_OPEN'}" th:action="@{'/organizer/events/'+${e.id}+'/close-registration'}" method="post"><button class="btn btn-sm btn-outline-danger">Close registration</button></form><form class="d-inline" th:if="${e.status.name()!='COMPLETED' and e.status.name()!='CANCELLED' and e.status.name()!='DRAFT' and e.status.name()!='PENDING_APPROVAL' and e.status.name()!='REJECTED'}" th:action="@{'/organizer/events/'+${e.id}+'/complete'}" method="post"><button class="btn btn-sm btn-outline-dark">Mark completed</button></form><form class="d-inline" th:if="${e.status.name()!='COMPLETED' and e.status.name()!='CANCELLED'}" th:action="@{'/organizer/events/'+${e.id}+'/cancel'}" method="post"><button class="btn btn-sm btn-outline-danger">Cancel event</button></form></td></tr><tr th:if="${#lists.isEmpty(events)}"><td colspan="4" class="text-muted">You have not created any events yet.</td></tr></tbody></table></div>
-<div class="card p-4 mt-4"><h4>Create secret mission</h4><form th:action="@{/organizer/missions}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/><div class="row g-2"><div class="col-md-3"><input class="form-control" name="title" placeholder="Title" required/></div><div class="col-md-4"><input class="form-control" name="description" placeholder="Description" required/></div><div class="col-md-2"><input class="form-control" type="number" name="xpReward" value="100"/></div><div class="col-md-3"><input class="form-control" type="datetime-local" name="deadline" required/></div></div><button class="btn btn-primary mt-3">Publish mission</button></form></div><div th:replace="~{organizer-review-sections :: reviews}"></div></main></div></div></body></html>
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Organizer Dashboard')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<div class="container-fluid"><div class="row">
+<aside class="col-md-2 sidebar sidebar--organizer p-3">
+  <span class="role-pill role-pill--organizer">Organizer</span>
+  <h5 class="mt-2 mb-4">Organizer Hub</h5>
+  <a th:href="@{/organizer}">Dashboard</a>
+  <a th:href="@{/organizer/events/new}">Create event</a>
+  <div class="side-label">Workflow</div>
+  <a th:href="@{/organizer}">My events &amp; lifecycle</a>
+  <a th:href="@{/events}">Public discovery preview</a>
+</aside>
+<main class="col-md-10 p-4">
+  <section class="dashboard-hero dashboard-hero--organizer mb-4">
+    <p class="mb-1 fw-bold text-uppercase small" style="letter-spacing:.12em">Organizer workspace</p>
+    <h2 class="fw-bold mb-1">Organizer dashboard</h2>
+    <p class="mb-0">Draft, submit, publish and run your events — manage registrations, QR check-in, attendance and certificates from one place.</p>
+  </section>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card stat stat--organizer p-3 h-100"><span class="stat-icon">Ev</span><small class="text-muted">My events</small><h3 class="mb-0" data-count th:text="${events.size()}">0</h3></div></div>
+    <div class="col-md-3"><div class="card stat stat--organizer p-3 h-100"><span class="stat-icon">&#9873;</span><small class="text-muted">Registrations</small><h3 class="mb-0" data-count th:text="${registrations.size()}">0</h3></div></div>
+    <div class="col-md-3"><div class="card stat stat--organizer p-3 h-100"><span class="stat-icon">On</span><small class="text-muted">Live / public</small><h3 class="mb-0" data-count th:text="${liveEventCount}">0</h3></div></div>
+    <div class="col-md-3"><div class="card stat stat--organizer p-3 h-100"><span class="stat-icon">!</span><small class="text-muted">Draft / rejected to fix</small><h3 class="mb-0" data-count th:text="${attentionEventCount}">0</h3><small class="text-muted" th:text="${pendingEventCount+' awaiting admin approval'}">0 awaiting approval</small></div></div>
+  </div>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h4 class="mb-0">My events</h4>
+    <a class="btn btn-gradient" th:href="@{/organizer/events/new}">Create event</a>
+  </div>
+  <p class="small text-muted">Lifecycle: Draft &#8594; Pending approval &#8594; Approved &#8594; Published &#8594; Registration open/closed &#8594; Completed. Rejected events show the admin reason inline — fix and resubmit via Edit.</p>
+
+  <div class="table-wrap card p-3">
+    <table class="table align-middle">
+      <thead><tr><th>Event</th><th>Level</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+      <tr th:each="e:${events}">
+        <td><strong th:text="${e.name}">Event</strong><br/><small class="text-muted" th:text="${e.category.name}+' · '+${#temporals.format(e.eventDate,'dd MMM yyyy')}">Category · Date</small>
+          <small class="d-block text-danger" th:if="${e.status.name()=='REJECTED' and e.rejectionReason != null}" th:text="${'Rejected: '+e.rejectionReason}">Rejected reason</small></td>
+        <td th:text="${e.level}">Level</td>
+        <td><span class="badge status-badge" th:attr="data-status=${e.status.name()}" th:text="${e.status}">Status</span></td>
+        <td><div class="d-flex gap-2 flex-wrap">
+          <a class="btn btn-sm btn-outline-primary" th:href="@{'/organizer/events/'+${e.id}+'/registrations'}">Manage</a>
+          <a class="btn btn-sm btn-outline-secondary" th:href="@{'/organizer/events/'+${e.id}+'/analytics'}">CrowdPulse</a>
+          <a class="btn btn-sm btn-outline-warning" th:if="${e.status.name()=='DRAFT' or e.status.name()=='REJECTED'}" th:href="@{'/organizer/events/'+${e.id}+'/edit'}">Edit</a>
+          <form class="d-inline" th:if="${e.status.name()=='APPROVED'}" th:action="@{'/organizer/events/'+${e.id}+'/publish'}" method="post"><button class="btn btn-sm btn-success">Publish</button></form>
+          <form class="d-inline" th:if="${e.status.name()=='APPROVED' or e.status.name()=='PUBLISHED'}" th:action="@{'/organizer/events/'+${e.id}+'/open-registration'}" method="post"><button class="btn btn-sm btn-success">Open registration</button></form>
+          <form class="d-inline" th:if="${e.status.name()=='REGISTRATION_OPEN'}" th:action="@{'/organizer/events/'+${e.id}+'/close-registration'}" method="post" data-confirm="Close registration for this event? Students will no longer be able to register."><button class="btn btn-sm btn-outline-danger">Close registration</button></form>
+          <form class="d-inline" th:if="${e.status.name()!='COMPLETED' and e.status.name()!='CANCELLED' and e.status.name()!='DRAFT' and e.status.name()!='PENDING_APPROVAL' and e.status.name()!='REJECTED'}" th:action="@{'/organizer/events/'+${e.id}+'/complete'}" method="post" data-confirm="Mark this event as completed?"><button class="btn btn-sm btn-outline-dark">Mark completed</button></form>
+          <form class="d-inline" th:if="${e.status.name()!='COMPLETED' and e.status.name()!='CANCELLED'}" th:action="@{'/organizer/events/'+${e.id}+'/cancel'}" method="post" data-confirm="Cancel this event? This cannot be undone."><button class="btn btn-sm btn-outline-danger">Cancel event</button></form>
+        </div></td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(events)}"><td colspan="4" class="text-muted">You have not created any events yet. <a th:href="@{/organizer/events/new}">Create your first event</a>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="row g-3 mt-3">
+    <div class="col-lg-6"><div class="card p-4 h-100"><h5>Event-day runbook</h5><ol class="small text-muted mb-0"><li>Open registration and share the event link.</li><li>Students show their signed Event QR Pass.</li><li>Manage &#8594; Attendance &#8594; paste/scan the code to check in (50 XP, duplicate-safe).</li><li>After the event, issue certificates from the same manage page.</li></ol></div></div>
+    <div class="col-lg-6"><div class="card p-4 h-100"><h5>Cross-college reach</h5><p class="small text-muted mb-0">Tick “allow external college participants” on the event form — or pick Inter-College / National / International level — to welcome students from other institutions while keeping your explicit eligibility lists enforced.</p></div></div>
+  </div>
+
+  <div class="card p-4 mt-4"><h4>Create secret mission</h4>
+    <form th:action="@{/organizer/missions}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+      <div class="row g-2">
+        <div class="col-md-3"><label class="visually-hidden" for="mTitle">Title</label><input id="mTitle" class="form-control" name="title" placeholder="Title" required/></div>
+        <div class="col-md-4"><label class="visually-hidden" for="mDesc">Description</label><input id="mDesc" class="form-control" name="description" placeholder="Description" required/></div>
+        <div class="col-md-2"><label class="visually-hidden" for="mXp">XP reward</label><input id="mXp" class="form-control" type="number" name="xpReward" value="100"/></div>
+        <div class="col-md-3"><label class="visually-hidden" for="mDeadline">Deadline</label><input id="mDeadline" class="form-control" type="datetime-local" name="deadline" required/></div>
+      </div>
+      <button class="btn btn-primary mt-3">Publish mission</button>
+    </form>
+  </div>
+  <div th:replace="~{organizer-review-sections :: reviews}"></div>
+</main>
+</div></div>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

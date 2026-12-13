@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments :: head('Event Approval Management')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<div class="container-fluid">
+  <div class="row">
+    <aside class="col-md-2 sidebar sidebar--admin p-3">
+      <div class="d-flex align-items-center gap-2 mb-1"><span class="role-pill role-pill--admin">Admin</span></div>
+      <h5 class="mt-2">Administration</h5>
+      <a th:href="@{/admin}">Overview</a>
+      <div class="side-label">Review queue</div>
+      <a th:href="@{/admin/events/approvals}">Event approvals</a>
+      <a th:href="@{/admin}">Organizer applications</a>
+      <a th:href="@{/admin/audit-log}">Audit log</a>
+      <div class="side-label">Platform</div>
+      <a th:href="@{/universities}">Universities</a>
+      <a th:href="@{/institutions}">Institutions</a>
+      <a th:href="@{/leaderboard}">Leaderboard</a>
+    </aside>
+    <main class="col-md-10 p-4">
+      <section class="dashboard-hero dashboard-hero--admin mb-4">
+        <p class="mb-1 fw-bold text-uppercase small" style="letter-spacing:.12em">Admin · Review queue</p>
+        <h2 class="fw-bold mb-1">Event Approval Management</h2>
+        <p class="mb-0">Review every organizer submission, inspect eligibility scope, then approve for publication or reject with a clear reason the organizer can act on.</p>
+      </section>
+
+      <div class="alert alert-success" th:if="${success}" th:text="${success}"></div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-md-4"><div class="card stat stat--admin p-3"><span class="stat-icon">!</span><small class="text-muted">Awaiting review</small><h3 class="mb-0" data-count th:text="${pendingCount}">0</h3></div></div>
+        <div class="col-md-4"><div class="card stat stat--admin p-3"><span class="stat-icon">&#10003;</span><small class="text-muted">Approved events</small><h3 class="mb-0" data-count th:text="${approvedCount}">0</h3></div></div>
+        <div class="col-md-4"><div class="card stat stat--admin p-3"><span class="stat-icon">&#215;</span><small class="text-muted">Rejected events</small><h3 class="mb-0" data-count th:text="${rejectedCount}">0</h3></div></div>
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <h4 class="mb-0">Pending approvals <span class="badge status-badge" data-status="PENDING_APPROVAL" th:text="${pendingCount}">0</span></h4>
+        <a class="btn btn-outline-primary btn-sm" th:href="@{/admin}">Back to admin overview</a>
+      </div>
+
+      <div class="vstack gap-3">
+        <article class="card approval-card p-4" th:each="e:${pendingEvents}" data-reveal>
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+              <div class="d-flex gap-2 flex-wrap mb-2">
+                <span class="badge badge-category" th:text="${e.category.name}">Category</span>
+                <span class="badge badge-level" th:text="${e.level}">Level</span>
+                <span class="badge bg-light text-dark" th:text="${e.online?'Online':'Offline'}">Mode</span>
+                <span class="badge bg-info text-dark" th:if="${e.externalCollegeAllowed}">External colleges welcome</span>
+                <span class="badge status-badge" data-status="PENDING_APPROVAL">Pending approval</span>
+              </div>
+              <h5 class="mb-1" th:text="${e.name}">Event name</h5>
+              <p class="text-muted mb-0 small" th:text="${e.shortDescription}">Short description</p>
+            </div>
+            <a class="btn btn-outline-primary btn-sm" th:href="@{'/events/'+${e.id}}" target="_blank" rel="noopener">Preview public page</a>
+          </div>
+
+          <dl class="approval-meta card p-3 mb-3" style="box-shadow:none">
+            <div><dt>Organizer</dt><dd th:text="${e.organizer.fullName}">Organizer</dd></div>
+            <div><dt>Institution</dt><dd th:text="${e.organizingInstitution.name}">Institution</dd></div>
+            <div><dt>University</dt><dd th:text="${e.organizingInstitution.university != null ? e.organizingInstitution.university.name : 'Not set'}">—</dd></div>
+            <div><dt>Event date</dt><dd th:text="${#temporals.format(e.eventDate,'dd MMM yyyy')}">Date</dd></div>
+            <div><dt>Venue</dt><dd th:text="${e.venue}">Venue</dd></div>
+            <div><dt>Capacity</dt><dd th:text="${e.capacity==0?'Unlimited':e.capacity}">Capacity</dd></div>
+            <div><dt>Fee</dt><dd th:text="${e.registrationFee==0?'Free':'₹'+e.registrationFee}">Fee</dd></div>
+            <div><dt>Registration closes</dt><dd th:text="${#temporals.format(e.registrationClose,'dd MMM yyyy')}">Deadline</dd></div>
+          </dl>
+
+          <p class="small text-muted mb-3" th:if="${e.fullDescription}" th:text="${#strings.abbreviate(e.fullDescription,320)}">Description</p>
+
+          <div class="row g-3 align-items-start">
+            <div class="col-lg-5">
+              <form th:action="@{'/admin/events/'+${e.id}+'/approve'}" method="post" data-confirm="Approve and publish this event to eligible students?">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <button class="btn btn-success w-100">Approve and publish</button>
+                <small class="text-muted d-block mt-1">Eligible students are notified immediately on approval.</small>
+              </form>
+            </div>
+            <div class="col-lg-7">
+              <form class="reject-box" th:action="@{'/admin/events/'+${e.id}+'/reject'}" method="post" data-confirm="Reject this event? The organizer will see your reason and can resubmit.">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <label class="form-label small fw-bold mb-1" th:for="${'reason-'+e.id}">Rejection reason (required, shown to organizer)</label>
+                <div class="d-flex gap-2">
+                  <input class="form-control" th:id="${'reason-'+e.id}" name="reason" placeholder="e.g. Add eligibility rules and venue details" required/>
+                  <button class="btn btn-danger flex-shrink-0">Reject event</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </article>
+
+        <div class="empty-state" th:if="${#lists.isEmpty(pendingEvents)}">
+          <h5 class="mb-1">Queue clear</h5>
+          <p class="text-muted mb-0">No events are awaiting review. New organizer submissions will appear here.</p>
+        </div>
+      </div>
+
+      <div class="row g-3 mt-4">
+        <div class="col-lg-6">
+          <div class="card p-3 h-100 table-wrap">
+            <h6 class="fw-bold">Recently approved</h6>
+            <table class="table table-sm align-middle mb-0">
+              <thead><tr><th>Event</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr th:each="e:${recentApproved}"><td th:text="${e.name}"></td><td><span class="badge status-badge" th:attr="data-status=${e.status.name()}" th:text="${e.status}">APPROVED</span></td></tr>
+                <tr th:if="${#lists.isEmpty(recentApproved)}"><td colspan="2" class="text-muted">No approved events yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="card p-3 h-100 table-wrap">
+            <h6 class="fw-bold">Recently rejected</h6>
+            <table class="table table-sm align-middle mb-0">
+              <thead><tr><th>Event</th><th>Reason</th></tr></thead>
+              <tbody>
+                <tr th:each="e:${recentRejected}"><td th:text="${e.name}"></td><td class="small" th:text="${e.rejectionReason}">Reason</td></tr>
+                <tr th:if="${#lists.isEmpty(recentRejected)}"><td colspan="2" class="text-muted">No rejected events.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

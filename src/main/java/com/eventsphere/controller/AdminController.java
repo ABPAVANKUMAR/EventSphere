@@ -42,22 +42,41 @@ public class AdminController {
         m.addAttribute("allUniversities",universities.findAll());
         return "admin-dashboard";
     }
+    @GetMapping("/events/approvals") public String eventApprovals(Model m){
+        var pending=events.findByStatus(EventStatus.PENDING_APPROVAL);
+        var approved=events.findByStatus(EventStatus.APPROVED);
+        var rejected=events.findByStatus(EventStatus.REJECTED);
+        m.addAttribute("pendingEvents",pending);
+        m.addAttribute("pendingCount",pending.size());
+        m.addAttribute("approvedCount",approved.size());
+        m.addAttribute("rejectedCount",rejected.size());
+        m.addAttribute("recentApproved",approved.stream().limit(10).toList());
+        m.addAttribute("recentRejected",rejected.stream().limit(10).toList());
+        return "admin-event-approvals";
+    }
     @PostMapping("/events/{id}/approve") @Transactional
-    public String approve(@AuthenticationPrincipal UserDetails details,@PathVariable Long id){
+    public String approve(@AuthenticationPrincipal UserDetails details,@PathVariable Long id,
+            org.springframework.web.servlet.mvc.support.RedirectAttributes flash){
         Event e=events.findByIdForUpdate(id).orElseThrow();
         if(e.getStatus()!=EventStatus.PENDING_APPROVAL)
             throw new IllegalArgumentException("Only pending events can be approved.");
         e.setStatus(EventStatus.APPROVED);e.setRejectionReason(null);events.save(e);
         publicationNotifications.notifyEligibleStudents(e);
         auditLogs.record(user(details),"ADMIN_EVENT_APPROVED","EVENT",e.getId(),e.getName());
-        return "redirect:/admin";
+        flash.addFlashAttribute("success","Event approved and published to eligible students: "+e.getName());
+        return "redirect:/admin/events/approvals";
     }
     @PostMapping("/events/{id}/reject") @Transactional
-    public String reject(@AuthenticationPrincipal UserDetails details,@PathVariable Long id,@RequestParam String reason){
+    public String reject(@AuthenticationPrincipal UserDetails details,@PathVariable Long id,@RequestParam String reason,
+            org.springframework.web.servlet.mvc.support.RedirectAttributes flash){
         if(reason==null || reason.isBlank()) throw new IllegalArgumentException("A rejection reason is required.");
-        Event e=events.findById(id).orElseThrow();e.setStatus(EventStatus.REJECTED);e.setRejectionReason(reason.trim());events.save(e);
+        Event e=events.findByIdForUpdate(id).orElseThrow();
+        if(e.getStatus()!=EventStatus.PENDING_APPROVAL)
+            throw new IllegalArgumentException("Only pending events can be rejected.");
+        e.setStatus(EventStatus.REJECTED);e.setRejectionReason(reason.trim());events.save(e);
         auditLogs.record(user(details),"ADMIN_EVENT_REJECTED","EVENT",e.getId(),e.getName());
-        return "redirect:/admin";
+        flash.addFlashAttribute("success","Event rejected: "+e.getName());
+        return "redirect:/admin/events/approvals";
     }
     @PostMapping("/users/{id}/toggle") public String toggleUser(@AuthenticationPrincipal UserDetails details,@PathVariable Long id){
         User actor=user(details);

@@ -402,7 +402,9 @@ public class PublicController {
             return "redirect:/student/registrations?success";
         } catch (IllegalArgumentException e) {
             model.addAttribute("error", e.getMessage());
-            model.addAttribute("event", event);
+        model.addAttribute("event", event);
+        model.addAttribute("registeredCount", registrations.countByEventAndStatusIn(event,
+                List.of(RegistrationStatus.PENDING, RegistrationStatus.APPROVED, RegistrationStatus.CONFIRMED)));
             return "event-detail";
         }
     }

@@ -35,6 +35,35 @@ dev-seeder/catalogue race on university code `VTU`/`DU`; fixed deterministically
   How EventSphere Works. Admin: university verification endpoint + audit-log page.
 - Notifications for certificate issuance and verified attendance.
 
+## UI/UX transformation pass (2026-12-13, later)
+
+Verified in this pass (`mvn clean test` — see test count in CHANGELOG):
+
+- **Unified design system** (`app.css`, `fragments.html`): role accent tokens
+  (student cyan/blue, organizer violet/pink, admin amber/red, institution emerald),
+  role pills in the account menu, active-nav highlighting (`app.js`), shared site
+  footer with a reusable Bootstrap confirm dialog (`data-confirm` forms, native-confirm
+  fallback), scroll-reveal (`data-reveal`) and animated counters — all disabled under
+  `prefers-reduced-motion`.
+- **Role dashboards rebuilt as distinct workspaces**: student (XP/registrations/alerts/
+  certificates stats, quick actions, recent registrations + notifications, Event DNA
+  cards), organizer (live/pending/needs-attention counts, lifecycle runbook, inline
+  rejection reasons, confirm dialogs on close/complete/cancel), admin (hero, pending
+  alert shortcut, verify/toggle confirm dialogs).
+- **Admin Event Approval Management** (`GET /admin/events/approvals`): dedicated queue
+  page with pending/approved/rejected counts, per-event metadata (organizer, institution,
+  university, date, venue, capacity, fee, deadline), public-page preview, approve and
+  reject-with-required-reason actions (existing POST endpoints reused), flash feedback,
+  and recent-decision tables. Reject now also requires `PENDING_APPROVAL` (parity with
+  approve, locked row). Approve/reject redirect back to the workspace. ADMIN-only
+  (anonymous 302, student 403) — covered by `AdminEventApprovalPageTest` (5 tests).
+- **Animated category event cards**: shared `fragments :: eventCard(e, seatsLeft)` used by
+  landing, discovery and student recommendations — drifting category-gradient posters,
+  monogram, date chip, category chip, shine sweep on hover/focus, seat-availability bar.
+  Event detail banner reuses the same animated poster treatment with status badge,
+  verified-institution badge, registered/seats-left figures from the new
+  `registeredCount` model attribute.
+
 ## Known partial / deferred
 
 - Event "hybrid" mode is represented by the existing online flag + venue (no separate enum).

@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-13 — UI/UX transformation (design system, role dashboards, Admin Event Approval Management)
+
+- Design system: role accent tokens/pills (student, organizer, admin, institution),
+  active-nav + sidebar highlighting, shared footer with Bootstrap confirm dialog
+  (`data-confirm`, native fallback), scroll-reveal and counters — all
+  `prefers-reduced-motion`-aware.
+- Dashboards rebuilt per role: student hero/quick-actions/recent activity; organizer
+  live/pending/attention counts + lifecycle runbook + inline rejection reasons;
+  admin hero + pending-approval alert + verify/toggle confirmations.
+- New **Admin Event Approval Management** page (`GET /admin/events/approvals`, ADMIN-only):
+  queue counts, full event metadata, preview, approve / reject-with-reason reusing the
+  existing POST endpoints; reject now requires `PENDING_APPROVAL` too; decisions redirect
+  back to the workspace with flash feedback. Recent approved/rejected tables.
+- Animated category event cards via shared `fragments :: eventCard(e, seatsLeft)`
+  (landing, discovery, recommendations) with drifting gradient posters, date/category
+  chips, shine sweep and seat bars; event detail banner + registered/seats-left
+  (`registeredCount` model attribute) upgraded to match.
+- Tests: +`AdminEventApprovalPageTest` (5); full suite 98 → 103, all passing
+  (`mvn clean test`). See `docs/FEATURE_AUDIT.md`; new `docs/DEMO_GUIDE.md` walkthrough.
+
 ## 2026-12-13 — Ultimate completion pass (cross-college eligibility, Event QR Pass, Achievement Passport)
 
 - `allowExternalCollegeParticipants` (additive): organizer setting in create/edit forms;

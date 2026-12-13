@@ -1,3 +1,70 @@
-<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Student Dashboard')}"></head><body><nav th:replace="~{fragments :: nav}"></nav><div class="container-fluid"><div class="row"><aside class="col-md-2 sidebar p-3"><h5 class="mb-4">Student Hub</h5><a th:href="@{/student}">Dashboard</a><a th:href="@{/events}">Discover</a><a th:href="@{/student/registrations}">My registrations</a><a th:href="@{/student/profile}">Profile & DNA</a><a th:href="@{/student/certificates}">My Certificates</a><a th:href="@{'/passport/'+${student.id}}">Achievement Passport</a><a th:href="@{/student/xp}">Campus XP</a><a th:href="@{/student/teams}">Team Fusion</a><a th:href="@{/student/heroes}">Hidden Hero</a><a th:href="@{/student/missions}">Missions</a><a th:href="@{/student/timeline}">Time Machine</a><a th:href="@{/student/notifications}">Notifications</a></aside>
-<main class="col-md-10 p-4"><h2 th:text="'Hello, '+${student.fullName}"></h2><p class="text-muted">Your personalized student dashboard</p><div class="alert alert-info" th:if="${profile == null}">Complete your student profile to unlock eligible Event DNA recommendations and participation features.</div><div class="row g-3"><div class="col-md-3"><div class="card stat p-3"><small>XP</small><h3 th:text="${profile != null ? profile.xp : 0}"></h3></div></div><div class="col-md-3"><div class="card stat p-3"><small>Registrations</small><h3 th:text="${registrations.size()}"></h3></div></div><div class="col-md-3"><div class="card stat p-3"><small>Unread alerts</small><h3 th:text="${notifications.?[!readFlag].size}"></h3></div></div><div class="col-md-3"><div class="card stat p-3"><small>Certificates</small><h3 th:text="${certificateCount}"></h3><a class="small" th:href="@{/student/certificates}">Open Certificate Centre</a></div></div></div>
-<h4 class="mt-5 mb-3">Event DNA recommendations</h4><div class="row g-3"><div class="col-md-3" th:each="match:${recommended}"><div class="card event-card h-100"><div class="card-body"><span class="badge badge-level" th:text="${match.event.level}"></span><h5 class="mt-2" th:text="${match.event.name}"></h5><p class="small text-muted" th:text="${match.reason}"></p><a class="btn btn-outline-primary btn-sm" th:href="@{'/events/'+${match.event.id}}">Details</a></div></div></div><p class="text-muted" th:if="${#lists.isEmpty(recommended)}">Complete your profile interests and skills to receive personalized, eligible event recommendations.</p></div></main></div></div></body></html>
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Student Dashboard')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<div class="container-fluid"><div class="row">
+<aside class="col-md-2 sidebar sidebar--student p-3">
+  <span class="role-pill role-pill--student">Student</span>
+  <h5 class="mt-2 mb-4">Student Hub</h5>
+  <a th:href="@{/student}">Dashboard</a><a th:href="@{/events}">Discover</a><a th:href="@{/student/registrations}">My registrations</a><a th:href="@{/student/profile}">Profile &amp; DNA</a><a th:href="@{/student/certificates}">My Certificates</a><a th:href="@{'/passport/'+${student.id}}">Achievement Passport</a><a th:href="@{/student/xp}">Campus XP</a><a th:href="@{/student/teams}">Team Fusion</a><a th:href="@{/student/heroes}">Hidden Hero</a><a th:href="@{/student/missions}">Missions</a><a th:href="@{/student/timeline}">Time Machine</a><a th:href="@{/student/notifications}">Notifications</a>
+</aside>
+<main class="col-md-10 p-4">
+  <section class="dashboard-hero dashboard-hero--student mb-4">
+    <p class="mb-1 fw-bold text-uppercase small" style="letter-spacing:.12em">Student workspace</p>
+    <h2 class="fw-bold mb-1" th:text="'Hello, '+${student.fullName}">Hello</h2>
+    <p class="mb-0" th:if="${profile != null and profile.institution != null}" th:text="${profile.institution.name}+' · Keep your XP momentum going.'">Your campus</p>
+    <p class="mb-0" th:unless="${profile != null and profile.institution != null}">Your personalized student dashboard</p>
+  </section>
+
+  <div class="alert alert-info" th:if="${profile == null}">Complete your <a th:href="@{/student/profile}">student profile</a> to unlock eligible Event DNA recommendations and participation features.</div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card stat stat--student p-3 h-100"><span class="stat-icon">XP</span><small class="text-muted">Campus XP</small><h3 class="mb-0" data-count th:text="${profile != null ? profile.xp : 0}">0</h3><a class="small" th:href="@{/student/xp}">View progress</a></div></div>
+    <div class="col-md-3"><div class="card stat stat--student p-3 h-100"><span class="stat-icon">&#9873;</span><small class="text-muted">Registrations</small><h3 class="mb-0" data-count th:text="${registrations.size()}">0</h3><a class="small" th:href="@{/student/registrations}">My registrations</a></div></div>
+    <div class="col-md-3"><div class="card stat stat--student p-3 h-100"><span class="stat-icon">!</span><small class="text-muted">Unread alerts</small><h3 class="mb-0" data-count th:text="${notifications.?[!readFlag].size}">0</h3><a class="small" th:href="@{/student/notifications}">Notifications</a></div></div>
+    <div class="col-md-3"><div class="card stat stat--student p-3 h-100"><span class="stat-icon">&#9733;</span><small class="text-muted">Certificates</small><h3 class="mb-0" data-count th:text="${certificateCount}">0</h3><a class="small" th:href="@{/student/certificates}">Open Certificate Centre</a></div></div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-4"><a class="card p-3 quick-action h-100" th:href="@{/events}"><span class="stat-icon stat--student" style="background:linear-gradient(135deg,var(--role-student),var(--role-student2))">Go</span><span>Discover events<br/><small class="text-muted fw-normal">Across colleges &amp; universities</small></span></a></div>
+    <div class="col-md-4"><a class="card p-3 quick-action h-100" th:href="@{/student/registrations}"><span class="stat-icon" style="background:linear-gradient(135deg,var(--role-student),var(--role-student2))">QR</span><span>My Event QR Passes<br/><small class="text-muted fw-normal">Show at the venue for check-in</small></span></a></div>
+    <div class="col-md-4"><a class="card p-3 quick-action h-100" th:href="@{'/passport/'+${student.id}}"><span class="stat-icon" style="background:linear-gradient(135deg,var(--role-student),var(--role-student2))">ID</span><span>Achievement Passport<br/><small class="text-muted fw-normal">Your shareable achievement record</small></span></a></div>
+  </div>
+
+  <div class="row g-4">
+    <section class="col-lg-7">
+      <h4 class="mb-3">Your registered events</h4>
+      <div class="vstack gap-2">
+        <div class="card p-3 d-flex flex-row justify-content-between align-items-center gap-2 flex-wrap" th:each="r,stat:${registrations}" th:if="${stat.index &lt; 5}">
+          <div><strong th:text="${r.event.name}">Event</strong><br/><small class="text-muted" th:text="${r.event.organizingInstitution.name}+' · '+${#temporals.format(r.event.eventDate,'dd MMM yyyy')}">Venue</small></div>
+          <span class="d-flex gap-2 align-items-center"><span class="badge bg-light text-dark" th:text="${r.status}">Status</span><a class="btn btn-sm btn-outline-primary" th:href="@{'/events/'+${r.event.id}}">Details</a></span>
+        </div>
+        <div class="empty-state p-4" th:if="${#lists.isEmpty(registrations)}"><h6>No registrations yet</h6><p class="text-muted mb-2 small">Find an event that matches your Event DNA and register in minutes.</p><a class="btn btn-primary btn-sm" th:href="@{/events}">Discover events</a></div>
+      </div>
+    </section>
+    <section class="col-lg-5">
+      <h4 class="mb-3">Latest notifications</h4>
+      <div class="vstack gap-2">
+        <div class="card p-3" th:each="n,stat:${notifications}" th:if="${stat.index &lt; 4}">
+          <p class="small mb-0" th:text="${n.message}">Message</p>
+          <small class="text-muted" th:if="${!n.readFlag}">Unread</small>
+        </div>
+        <p class="text-muted small" th:if="${#lists.isEmpty(notifications)}">No notifications yet — approvals, attendance and certificates will appear here.</p>
+      </div>
+    </section>
+  </div>
+
+  <h4 class="mt-5 mb-3">Event DNA recommendations</h4>
+  <div class="row g-4">
+    <div class="col-md-4 col-lg-3" th:each="match:${recommended}" data-reveal>
+      <div th:replace="~{fragments :: eventCard(${match.event}, null)}"></div>
+      <p class="small text-muted mt-2 mb-0" th:text="${match.reason}">Why this matches you</p>
+    </div>
+  </div>
+  <p class="text-muted" th:if="${#lists.isEmpty(recommended)}">Complete your profile interests and skills to receive personalized, eligible event recommendations.</p>
+</main>
+</div></div>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>
