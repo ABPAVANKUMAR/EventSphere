@@ -14,9 +14,19 @@ public class CustomUserDetailsService implements UserDetailsService {
         var user = users.findByEmailIgnoreCase(username.trim().toLowerCase(Locale.ROOT))
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
         var authorities = user.getRoles().stream()
-                .map(r -> new SimpleGrantedAuthority("ROLE_" + r.getName())).toList();
+                .map(r -> toAuthority(r.getName()))
+                .filter(java.util.Objects::nonNull)
+                .map(SimpleGrantedAuthority::new)
+                .toList();
         return org.springframework.security.core.userdetails.User
                 .withUsername(user.getEmail()).password(user.getPassword())
                 .authorities(authorities).disabled(!user.isActive()).build();
+    }
+
+    static String toAuthority(String roleName) {
+        if (roleName == null) return null;
+        String normalized = roleName.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9_]", "");
+        if (normalized.startsWith("ROLE_")) normalized = normalized.substring("ROLE_".length());
+        return normalized.isEmpty() ? null : "ROLE_" + normalized;
     }
 }
