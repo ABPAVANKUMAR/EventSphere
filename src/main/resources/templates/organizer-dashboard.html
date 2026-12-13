@@ -44,6 +44,7 @@
         <td><span class="badge status-badge" th:attr="data-status=${e.status.name()}" th:text="${e.status}">Status</span></td>
         <td><div class="d-flex gap-2 flex-wrap">
           <a class="btn btn-sm btn-outline-primary" th:href="@{'/organizer/events/'+${e.id}+'/registrations'}">Manage</a>
+          <a class="btn btn-sm btn-outline-secondary position-relative" th:href="@{'/organizer/events/'+${e.id}+'/brochure'}">Brochure<span class="badge bg-danger ms-1" th:if="${brochureStatusByEvent != null and brochureStatusByEvent[e.id] == 'CORRECTION_REQUESTED'}">Correction requested</span></a>
           <a class="btn btn-sm btn-outline-secondary" th:href="@{'/organizer/events/'+${e.id}+'/analytics'}">CrowdPulse</a>
           <a class="btn btn-sm btn-outline-warning" th:if="${e.status.name()=='DRAFT' or e.status.name()=='REJECTED'}" th:href="@{'/organizer/events/'+${e.id}+'/edit'}">Edit</a>
           <form class="d-inline" th:if="${e.status.name()=='APPROVED'}" th:action="@{'/organizer/events/'+${e.id}+'/publish'}" method="post"><button class="btn btn-sm btn-success">Publish</button></form>

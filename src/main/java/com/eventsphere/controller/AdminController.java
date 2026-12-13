@@ -20,15 +20,19 @@ public class AdminController {
     private final EventPublicationNotificationService publicationNotifications;
     private final OrganizerApprovalService organizerApproval;
     private final com.eventsphere.repository.AuditLogRepository auditLogRepository;
+    private final com.eventsphere.service.BrochureService brochureService;
+    private final NotificationRepository notifications;
     public AdminController(UserRepository users,InstitutionRepository institutions,UniversityRepository universities,DepartmentRepository departments,
             EventRepository events,OrganizerProfileRepository organizers,RegistrationRepository registrations,EventCategoryRepository categories,
             AuditLogService auditLogs, EventPublicationNotificationService publicationNotifications,
-            OrganizerApprovalService organizerApproval, com.eventsphere.repository.AuditLogRepository auditLogRepository){
+            OrganizerApprovalService organizerApproval, com.eventsphere.repository.AuditLogRepository auditLogRepository,
+            com.eventsphere.service.BrochureService brochureService, NotificationRepository notifications){
         this.users=users;this.institutions=institutions;this.universities=universities;this.departments=departments;this.events=events;
         this.organizers=organizers;this.registrations=registrations;this.categories=categories;
         this.auditLogs=auditLogs;
         this.publicationNotifications=publicationNotifications;
         this.organizerApproval=organizerApproval; this.auditLogRepository=auditLogRepository;
+        this.brochureService=brochureService; this.notifications=notifications;
     }
     private User user(UserDetails details){return users.findByEmail(details.getUsername()).orElseThrow();}
     @GetMapping public String dashboard(Model m){
@@ -52,6 +56,9 @@ public class AdminController {
         m.addAttribute("rejectedCount",rejected.size());
         m.addAttribute("recentApproved",approved.stream().limit(10).toList());
         m.addAttribute("recentRejected",rejected.stream().limit(10).toList());
+        java.util.Map<Long,EventBrochure> brochureByEvent=new java.util.HashMap<>();
+        pending.forEach(e -> brochureService.latestBrochure(e).ifPresent(b -> brochureByEvent.put(e.getId(), b)));
+        m.addAttribute("brochureByEvent",brochureByEvent);
         return "admin-event-approvals";
     }
     @PostMapping("/events/{id}/approve") @Transactional
@@ -60,7 +67,15 @@ public class AdminController {
         Event e=events.findByIdForUpdate(id).orElseThrow();
         if(e.getStatus()!=EventStatus.PENDING_APPROVAL)
             throw new IllegalArgumentException("Only pending events can be approved.");
+        var latestBrochure = brochureService.latestBrochure(e);
+        if (latestBrochure.isPresent() && latestBrochure.get().getStatus()==BrochureStatus.CORRECTION_REQUESTED)
+            throw new IllegalArgumentException("A corrected brochure is still awaited from the organizer. Approve only after the organizer uploads a new version.");
         e.setStatus(EventStatus.APPROVED);e.setRejectionReason(null);events.save(e);
+        if (latestBrochure.isPresent() && latestBrochure.get().getStatus()==BrochureStatus.PENDING) {
+            brochureService.approveLatest(e, user(details).getEmail());
+            auditLogs.record(user(details),"ADMIN_BROCHURE_APPROVED","EVENT_BROCHURE",latestBrochure.get().getId(),
+                    "eventId="+e.getId()+";version="+latestBrochure.get().getVersionNumber());
+        }
         publicationNotifications.notifyEligibleStudents(e);
         auditLogs.record(user(details),"ADMIN_EVENT_APPROVED","EVENT",e.getId(),e.getName());
         flash.addFlashAttribute("success","Event approved and published to eligible students: "+e.getName());
@@ -76,6 +91,25 @@ public class AdminController {
         e.setStatus(EventStatus.REJECTED);e.setRejectionReason(reason.trim());events.save(e);
         auditLogs.record(user(details),"ADMIN_EVENT_REJECTED","EVENT",e.getId(),e.getName());
         flash.addFlashAttribute("success","Event rejected: "+e.getName());
+        return "redirect:/admin/events/approvals";
+    }
+    @PostMapping("/events/{id}/brochure/correction") @Transactional
+    public String requestBrochureCorrection(@AuthenticationPrincipal UserDetails details,@PathVariable Long id,
+            @RequestParam String reason, org.springframework.web.servlet.mvc.support.RedirectAttributes flash){
+        if(reason==null || reason.isBlank()) throw new IllegalArgumentException("A correction reason is required.");
+        Event e=events.findByIdForUpdate(id).orElseThrow();
+        if(e.getStatus()!=EventStatus.PENDING_APPROVAL)
+            throw new IllegalArgumentException("Brochure corrections can only be requested for events awaiting approval.");
+        User actor=user(details);
+        EventBrochure brochure=brochureService.requestCorrection(e, actor.getEmail(), reason);
+        auditLogs.record(actor,"ADMIN_BROCHURE_CORRECTION_REQUESTED","EVENT_BROCHURE",brochure.getId(),
+                "eventId="+e.getId()+";version="+brochure.getVersionNumber()+";reason="+reason.trim());
+        Notification n=new Notification();
+        n.setRecipient(e.getOrganizer()); n.setEvent(e);
+        n.setMessage("Admin requested a corrected brochure for \""+e.getName()+"\": "+reason.trim()
+                +" Open Organizer → Brochure for this event to upload a corrected version.");
+        notifications.save(n);
+        flash.addFlashAttribute("success","Corrected brochure requested from the organizer for: "+e.getName());
         return "redirect:/admin/events/approvals";
     }
     @PostMapping("/users/{id}/toggle") public String toggleUser(@AuthenticationPrincipal UserDetails details,@PathVariable Long id){

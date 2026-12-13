@@ -155,15 +155,25 @@
                     <label class="form-label">Rules</label>
                     <textarea class="form-control" name="rules" rows="3"></textarea>
                 </div>
-                <div class="col-md-6">
-                    <label class="form-label">Event Poster (JPG, PNG, WebP)</label>
-                    <input class="form-control" type="file" name="poster"
-                           accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"/>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Event Brochure (PDF, JPG, PNG or WebP)</label>
-                    <input class="form-control" type="file" name="brochure"
-                           accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"/>
+                <div class="col-12">
+                    <div class="border rounded p-3 brochure-upload-box">
+                        <h5 class="mb-1">EVENT BROCHURE &amp; DOCUMENTS</h5>
+                        <p class="small text-muted mb-3">Brochure upload is optional unless the event category or admin policy requires it. PDF preferred for brochures; posters are JPG/PNG/WebP. Max 5 MB each. You can preview, replace or remove files before submission, and upload a corrected brochure later if the admin requests one.</p>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="posterFile">Event poster (JPG, PNG, WebP)</label>
+                                <input class="form-control" id="posterFile" type="file" name="poster" data-file-preview
+                                       accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"/>
+                                <div class="form-text" data-file-preview-status>No poster selected</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="brochureFile">Event brochure (PDF; JPG/PNG/WebP also accepted)</label>
+                                <input class="form-control" id="brochureFile" type="file" name="brochure" data-file-preview
+                                       accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"/>
+                                <div class="form-text" data-file-preview-status>No brochure selected (optional)</div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-2 mt-4">

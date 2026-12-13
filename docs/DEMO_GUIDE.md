@@ -17,6 +17,8 @@ dev accounts locally (see `README.md`), or the production site as a student.
   mode, city/state. Cards show live seats-left and “External colleges welcome” where set.
 - Open an event: animated banner, verified-institution badge, registered/seats-left,
   eligibility note, poster/brochure, Register button.
+- “OFFICIAL EVENT BROCHURE” shows the admin-approved brochure embedded inline
+  with View/Download — or “Brochure not available for this event yet.”
 
 ## 2. Student journey (3 min) — register as a student
 
@@ -35,6 +37,8 @@ dev accounts locally (see `README.md`), or the production site as a student.
 2. Create an event (try Hackathon + “allow external college participants”), submit → status `PENDING_APPROVAL`.
 3. Event day: Manage → Attendance → paste/scan a student’s QR code (duplicate-safe, +50 XP).
 4. Issue certificates; students are notified in-app.
+5. Brochure: on the create form’s “EVENT BROCHURE & DOCUMENTS” section attach a PDF
+   (optional). Later, Organizer → Brochure per event shows versions and previews.
 
 ## 4. Admin approval (2 min) — the headline workflow
 
@@ -46,7 +50,11 @@ dev accounts locally (see `README.md`), or the production site as a student.
    the queue updates in place.
 4. **Reject** with a required reason → the organizer sees it inline on their
    dashboard and can Edit & resubmit.
-5. Also demonstrate: Organizer applications review, Institution/University
+5. Brochure review: in the same card, preview/download the organizer’s brochure
+   (embedded PDF preview). **Request corrected brochure** with a reason → approval
+   is blocked; the organizer uploads a corrected version (Organizer → Brochure,
+   version history preserved); approve again and the brochure is approved with the event.
+6. Also demonstrate: Organizer applications review, Institution/University
    verification (verified badge + audit log entry at `/admin/audit-log`).
 
 ## 5. Trust & verification (1 min)

@@ -37,15 +37,24 @@ public class FileStorageService {
     }
 
     public String storePoster(MultipartFile file) throws IOException {
-        return store(file, "posters", IMAGE_TYPES, "Only JPG, PNG and WebP posters are allowed");
+        StoredFile stored = store(file, "posters", IMAGE_TYPES, "Only JPG, PNG and WebP posters are allowed");
+        return stored == null ? null : stored.key();
     }
 
     public String storeBrochure(MultipartFile file) throws IOException {
+        StoredFile stored = storeBrochureFile(file);
+        return stored == null ? null : stored.key();
+    }
+
+    /** Stores a brochure and returns its metadata (key, MIME type, size, original filename). */
+    public StoredFile storeBrochureFile(MultipartFile file) throws IOException {
         Set<String> allowed = Set.of("application/pdf", "image/jpeg", "image/png", "image/webp");
         return store(file, "brochures", allowed, "Brochures must be PDF, JPG, PNG or WebP");
     }
 
-    private String store(MultipartFile file, String category, Set<String> allowedTypes, String typeMessage) throws IOException {
+    public record StoredFile(String key, String contentType, long size, String originalFilename) {}
+
+    private StoredFile store(MultipartFile file, String category, Set<String> allowedTypes, String typeMessage) throws IOException {
         if (file == null || file.isEmpty()) {
             return null;
         }
@@ -69,7 +78,10 @@ public class FileStorageService {
             throw new IllegalArgumentException("Invalid storage path");
         }
         Files.copy(new java.io.ByteArrayInputStream(bytes), target, StandardCopyOption.REPLACE_EXISTING);
-        return category + "/" + filename;
+        String original = file.getOriginalFilename();
+        String safeOriginal = original == null || original.isBlank() ? filename : original;
+        if (safeOriginal.length() > 255) safeOriginal = safeOriginal.substring(safeOriginal.length() - 255);
+        return new StoredFile(category + "/" + filename, contentType, bytes.length, safeOriginal);
     }
 
     static boolean matchesMagicBytes(String contentType, byte[] bytes) {

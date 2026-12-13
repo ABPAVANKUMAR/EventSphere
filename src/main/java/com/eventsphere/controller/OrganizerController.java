@@ -35,12 +35,15 @@ public class OrganizerController {
     private final com.eventsphere.service.EventQrPassService qrPasses;
     private final NotificationRepository notifications;
     private final AuditLogService auditLogs;
+    private final com.eventsphere.service.BrochureService brochureService;
+    private final com.eventsphere.repository.EventBrochureRepository eventBrochures;
     public OrganizerController(UserRepository users,EventRepository events,InstitutionRepository institutions,DepartmentRepository departments,
             EventCategoryRepository categories,UniversityRepository universities,RegistrationRepository registrations,AttendanceRepository attendance,WinnerRepository winners,
             MissionRepository missions,MissionCompletionRepository completions,HeroNominationRepository heroes,
             CertificateRepository certificates,XPService xp,OwnershipService ownership,
             OrganizerProfileRepository organizerProfiles, FileStorageService fileStorage,
-            CrowdPulseService crowdPulse, NotificationRepository notifications, AuditLogService auditLogs, com.eventsphere.service.EventQrPassService qrPasses){
+            CrowdPulseService crowdPulse, NotificationRepository notifications, AuditLogService auditLogs, com.eventsphere.service.EventQrPassService qrPasses,
+            com.eventsphere.service.BrochureService brochureService, com.eventsphere.repository.EventBrochureRepository eventBrochures){
         this.users=users;this.events=events;this.institutions=institutions;this.departments=departments;this.categories=categories;
         this.universities=universities;
         this.registrations=registrations;this.attendance=attendance;this.winners=winners;this.missions=missions;
@@ -49,6 +52,7 @@ public class OrganizerController {
         this.crowdPulse=crowdPulse;
         this.notifications=notifications; this.qrPasses=qrPasses;
         this.auditLogs=auditLogs;
+        this.brochureService=brochureService; this.eventBrochures=eventBrochures;
     }
     private User user(UserDetails d){return users.findByEmail(d.getUsername()).orElseThrow();}
     @GetMapping public String dashboard(@AuthenticationPrincipal UserDetails d,Model m){
@@ -63,6 +67,9 @@ public class OrganizerController {
         m.addAttribute("liveEventCount",ownedEvents.stream().filter(e -> e.getStatus().isPublic()).count());
         m.addAttribute("pendingEventCount",ownedEvents.stream().filter(e -> e.getStatus()==EventStatus.PENDING_APPROVAL).count());
         m.addAttribute("attentionEventCount",ownedEvents.stream().filter(e -> e.getStatus()==EventStatus.DRAFT || e.getStatus()==EventStatus.REJECTED).count());
+        Map<Long,String> brochureStatusByEvent=new HashMap<>();
+        ownedEvents.forEach(e -> brochureService.latestBrochure(e).ifPresent(b -> brochureStatusByEvent.put(e.getId(), b.getStatus().name())));
+        m.addAttribute("brochureStatusByEvent",brochureStatusByEvent);
         m.addAttribute("heroes",heroes.findByNominee_Institution(profile.getInstitution()));
         return "organizer-dashboard";
     }
@@ -140,8 +147,14 @@ public class OrganizerController {
         e.setVenue(venue);e.setCity(city);e.setState(state);e.setCountry(country);e.setOnline(online);e.setAllowExternalCollegeParticipants(allowExternalCollegeParticipants);e.setMeetingLink(meetingLink);
         e.setRegistrationFee(registrationFee);e.setRules(rules);e.setStatus("submit".equals(action)?EventStatus.PENDING_APPROVAL:EventStatus.DRAFT);
         e.setPosterUrl(fileStorage.storePoster(poster));
-        e.setBrochureUrl(fileStorage.storeBrochure(brochure));
+        FileStorageService.StoredFile storedBrochure=fileStorage.storeBrochureFile(brochure);
         Event savedEvent = events.save(e);
+        if (storedBrochure != null) {
+            EventBrochure registered = brochureService.registerUpload(savedEvent, organizer, storedBrochure);
+            savedEvent = events.save(savedEvent);
+            auditLogs.record(organizer,"ORGANIZER_BROCHURE_UPLOADED","EVENT_BROCHURE",registered.getId(),
+                    "eventId="+savedEvent.getId()+";version="+registered.getVersionNumber()+";file="+registered.getStoredFilename());
+        }
 
         if ("submit".equals(action)) {
             return "redirect:/organizer/events/" + savedEvent.getId() + "/success";
@@ -390,6 +403,8 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
         if(e.getStatus()!=EventStatus.DRAFT && e.getStatus()!=EventStatus.REJECTED)
             throw new IllegalArgumentException("Only draft or rejected events can be edited");
         m.addAttribute("event",e);
+        m.addAttribute("brochures",eventBrochures.findByEventOrderByVersionNumberDesc(e));
+        brochureService.latestBrochure(e).ifPresent(b -> m.addAttribute("currentBrochure", b));
         OrganizerProfile profile=ownership.requireApprovedOrganizer(user(d));
         prepareEventForm(m,profile.getInstitution());
         return "event-edit";
@@ -403,6 +418,8 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
             @RequestParam boolean online,@RequestParam(defaultValue="false") boolean allowExternalCollegeParticipants,@RequestParam(required=false) String meetingLink,
             @RequestParam double registrationFee,@RequestParam String rules,@RequestParam int capacity,
             @RequestParam(required=false) String action,
+            @RequestParam(defaultValue="false") boolean removeBrochure,
+            @RequestParam(defaultValue="false") boolean removePoster,
             @RequestParam(required=false) MultipartFile poster,@RequestParam(required=false) MultipartFile brochure) throws IOException {
         Event e=events.findById(id).orElseThrow(); ownership.requireEventOwner(user(d),e);
         if(e.getStatus()!=EventStatus.DRAFT && e.getStatus()!=EventStatus.REJECTED)
@@ -413,12 +430,61 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
         e.setMeetingLink(meetingLink); e.setRegistrationFee(registrationFee); e.setRules(rules); e.setCapacity(capacity);
         String newPoster=fileStorage.storePoster(poster);
         if(newPoster!=null) e.setPosterUrl(newPoster);
-        String newBrochure=fileStorage.storeBrochure(brochure);
-        if(newBrochure!=null) e.setBrochureUrl(newBrochure);
+        else if(removePoster) e.setPosterUrl(null);
+        FileStorageService.StoredFile storedBrochure=fileStorage.storeBrochureFile(brochure);
+        if (storedBrochure != null) {
+            EventBrochure registered = brochureService.registerUpload(e, user(d), storedBrochure);
+            auditLogs.record(user(d),"ORGANIZER_BROCHURE_UPLOADED","EVENT_BROCHURE",registered.getId(),
+                    "eventId="+e.getId()+";version="+registered.getVersionNumber()+";file="+registered.getStoredFilename());
+        } else if (removeBrochure) {
+            if (brochureService.removeCurrent(e))
+                auditLogs.record(user(d),"ORGANIZER_BROCHURE_REMOVED","EVENT",e.getId(),e.getName());
+        }
         if("submit".equals(action)) e.setStatus(EventStatus.PENDING_APPROVAL);
         Event saved=events.save(e);
         if("submit".equals(action)) return "redirect:/organizer/events/"+saved.getId()+"/success";
         return "redirect:/organizer";
+    }
+    @GetMapping("/events/{id}/brochure")
+    public String brochureManage(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,Model m){
+        Event e=events.findById(id).orElseThrow(); ownership.requireEventOwner(user(d),e);
+        m.addAttribute("event",e);
+        m.addAttribute("brochures",eventBrochures.findByEventOrderByVersionNumberDesc(e));
+        brochureService.latestBrochure(e).ifPresent(b -> m.addAttribute("currentBrochure", b));
+        return "event-brochure";
+    }
+    @PostMapping("/events/{id}/brochure") @Transactional
+    public String uploadBrochure(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,
+            @RequestParam MultipartFile brochure, RedirectAttributes flash) throws IOException {
+        Event e=events.findById(id).orElseThrow(); ownership.requireEventOwner(user(d),e);
+        var latest = brochureService.latestBrochure(e);
+        boolean correctionPending = latest.map(b -> b.getStatus()==BrochureStatus.CORRECTION_REQUESTED).orElse(false);
+        if (e.getStatus()!=EventStatus.DRAFT && e.getStatus()!=EventStatus.REJECTED && !correctionPending)
+            throw new IllegalArgumentException("Brochure can only be changed while the event is a draft, rejected, or awaiting a requested brochure correction");
+        if (brochure==null || brochure.isEmpty())
+            throw new IllegalArgumentException("Choose a brochure file to upload");
+        FileStorageService.StoredFile stored=fileStorage.storeBrochureFile(brochure);
+        EventBrochure registered=brochureService.registerUpload(e,user(d),stored);
+        events.save(e);
+        auditLogs.record(user(d),"ORGANIZER_BROCHURE_UPLOADED","EVENT_BROCHURE",registered.getId(),
+                "eventId="+e.getId()+";version="+registered.getVersionNumber()+";file="+registered.getStoredFilename());
+        flash.addFlashAttribute("success","Brochure version "+registered.getVersionNumber()+" uploaded and awaiting admin review.");
+        return "redirect:/organizer/events/"+id+"/brochure";
+    }
+    @PostMapping("/events/{id}/brochure/remove") @Transactional
+    public String removeBrochure(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,RedirectAttributes flash){
+        Event e=events.findById(id).orElseThrow(); ownership.requireEventOwner(user(d),e);
+        if (e.getStatus()!=EventStatus.DRAFT && e.getStatus()!=EventStatus.REJECTED)
+            throw new IllegalArgumentException("Brochure can only be removed while the event is a draft or rejected");
+        if (brochureService.removeCurrent(e)) {
+            events.save(e);
+            auditLogs.record(user(d),"ORGANIZER_BROCHURE_REMOVED","EVENT",e.getId(),e.getName());
+            flash.addFlashAttribute("success","Brochure removed. Your place/file history is kept for audit.");
+        } else {
+            e.setBrochureUrl(null); events.save(e);
+            flash.addFlashAttribute("success","Brochure removed.");
+        }
+        return "redirect:/organizer/events/"+id+"/brochure";
     }
     @PostMapping("/events/{id}/publish")
     public String publishEvent(@AuthenticationPrincipal UserDetails d,@PathVariable Long id){

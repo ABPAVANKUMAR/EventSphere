@@ -179,6 +179,14 @@ footer{background:var(--navy);color:#cbd5e1}
 .status-badge[data-status="REGISTRATION_OPEN"]{background:#dbeafe;color:#1d4ed8}
 .status-badge[data-status="REGISTRATION_CLOSED"]{background:#ede9fe;color:#5b21b6}
 .status-badge[data-status="COMPLETED"]{background:#0b1739;color:#fff}
+.status-badge[data-status="PENDING"]{background:#fef3c7;color:#92400e}
+.status-badge[data-status="CORRECTION_REQUESTED"]{background:#fee2e2;color:#991b1b}
+.status-badge[data-status="SUPERSEDED"]{background:#e2e8f0;color:#475569}
+.status-badge[data-status="REMOVED"]{background:#e2e8f0;color:#991b1b}
+.brochure-upload-box{background:linear-gradient(180deg,#f8fafc,#ffffff);border-color:#cbd5e1!important}
+.brochure-viewer{border:1px solid #cbd5e1;border-radius:14px;overflow:hidden;background:#fff}
+.brochure-viewer iframe{width:100%;height:540px;border:0;display:block}
+@media(max-width:768px){.brochure-viewer iframe{height:420px}}
 .category-chip{border:1.5px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:999px;padding:.3rem .8rem;font-weight:700;text-decoration:none;transition:transform .15s ease,background .15s ease}
 .category-chip:hover{background:var(--blue);color:#fff;transform:translateY(-2px)}
 

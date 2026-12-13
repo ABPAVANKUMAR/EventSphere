@@ -42,6 +42,7 @@ public class PublicController {
     private final StudentRegistrationService studentRegistrationService;
     private final OrganizerRegistrationService organizerRegistrationService;
     private final CertificateQrService certificateQr;
+    private final com.eventsphere.service.BrochureService brochureService;
 
     public PublicController(
             EventRepository events,
@@ -61,7 +62,8 @@ public class PublicController {
             EventCategoryRepository categories,
             StudentRegistrationService studentRegistrationService,
             OrganizerRegistrationService organizerRegistrationService,
-            CertificateQrService certificateQr) {
+            CertificateQrService certificateQr,
+            com.eventsphere.service.BrochureService brochureService) {
 
         this.events = events;
         this.institutions = institutions;
@@ -81,6 +83,7 @@ public class PublicController {
         this.studentRegistrationService = studentRegistrationService;
         this.organizerRegistrationService = organizerRegistrationService;
         this.certificateQr = certificateQr;
+        this.brochureService = brochureService;
     }
 
     static java.util.List<EventStatus> publicEventStatuses() {
@@ -376,6 +379,16 @@ public class PublicController {
             throw new NoSuchElementException("Event not found");
         }
         model.addAttribute("event", event);
+        model.addAttribute("registeredCount", registrations.countByEventAndStatusIn(event,
+                List.of(RegistrationStatus.PENDING, RegistrationStatus.APPROVED, RegistrationStatus.CONFIRMED)));
+        var approvedBrochure = brochureService.approvedForPublic(event);
+        approvedBrochure.ifPresent(b -> model.addAttribute("brochure", b));
+        String legacyBrochureUrl = approvedBrochure.isPresent() ? null : event.getBrochureUrl();
+        model.addAttribute("brochureAvailable", approvedBrochure.isPresent() || legacyBrochureUrl != null);
+        if (legacyBrochureUrl != null) {
+            model.addAttribute("legacyBrochureUrl", legacyBrochureUrl.startsWith("http") ? legacyBrochureUrl : "/files/" + legacyBrochureUrl);
+            model.addAttribute("legacyBrochureIsPdf", legacyBrochureUrl.toLowerCase().endsWith(".pdf"));
+        }
 
         if (principal != null) {
             User user = users.findByEmail(principal.getName()).orElseThrow();

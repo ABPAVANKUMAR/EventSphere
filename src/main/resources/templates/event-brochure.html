@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments :: head('Event Brochure')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container py-5">
+  <div class="dashboard-hero dashboard-hero--organizer mb-4">
+    <p class="mb-1 fw-bold text-uppercase small" style="letter-spacing:.12em">Organizer · Documents</p>
+    <h1 class="fw-bold mb-1">Event brochure &amp; documents</h1>
+    <p class="mb-0" th:text="${event.name}">Event</p>
+  </div>
+
+  <div class="alert alert-success" th:if="${success}" th:text="${success}"></div>
+  <div class="alert alert-warning" th:if="${currentBrochure != null and currentBrochure.status.name() == 'CORRECTION_REQUESTED'}">
+    <strong>Admin requested a corrected brochure:</strong>
+    <span th:text="${currentBrochure.correctionReason}">Reason</span>
+    <div class="mt-1">Upload a corrected version below — the previous version is kept in history and will not be published.</div>
+  </div>
+
+  <div class="row g-4">
+    <section class="col-lg-5">
+      <div class="card p-4 h-100">
+        <h5>Upload / replace brochure</h5>
+        <p class="small text-muted">PDF preferred (JPG/PNG/WebP legacy images also accepted). Max 5 MB. Uploading supersedes the previous pending version.</p>
+        <form th:action="@{'/organizer/events/'+${event.id}+'/brochure'}" method="post" enctype="multipart/form-data">
+          <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+          <label class="form-label" for="brochureFile">Brochure file</label>
+          <input class="form-control" id="brochureFile" type="file" name="brochure" required data-file-preview
+                 accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"/>
+          <div class="form-text" data-file-preview-status>Optional for most events; required only if the admin requests a correction.</div>
+          <button class="btn btn-gradient w-100 mt-3">Upload brochure version</button>
+        </form>
+        <form class="mt-3" th:if="${currentBrochure != null}" th:action="@{'/organizer/events/'+${event.id}+'/brochure/remove'}" method="post"
+              data-confirm="Remove the current brochure? The file is kept in version history but will no longer be shown or published.">
+          <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+          <button class="btn btn-outline-danger w-100">Remove current brochure</button>
+        </form>
+        <hr/>
+        <p class="small text-muted mb-0">Event status: <span class="badge status-badge" th:attr="data-status=${event.status.name()}" th:text="${event.status}">Status</span>
+        · <a th:href="@{/organizer}">Back to organizer dashboard</a></p>
+      </div>
+    </section>
+
+    <section class="col-lg-7">
+      <div class="card p-4">
+        <h5>Current brochure</h5>
+        <div th:if="${currentBrochure == null}">
+          <p class="text-muted mb-0" th:if="${event.brochureUrl == null}">No brochure uploaded yet. Brochure is optional unless the admin requests one.</p>
+          <p class="mb-0" th:if="${event.brochureUrl != null}">
+            Legacy brochure on file:
+            <a th:href="${event.brochureUrl.startsWith('http') ? event.brochureUrl : '/files/' + event.brochureUrl}" target="_blank" rel="noopener">View brochure</a>
+          </p>
+        </div>
+        <div th:if="${currentBrochure != null}">
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            <span class="badge status-badge" th:attr="data-status=${currentBrochure.status.name()}" th:text="${currentBrochure.status}">Status</span>
+            <span class="badge badge-category" th:text="${'Version '+currentBrochure.versionNumber}">Version</span>
+            <span class="badge bg-light text-dark" th:text="${currentBrochure.mimeType}">Type</span>
+          </div>
+          <dl class="row small mb-3">
+            <dt class="col-4">Filename</dt><dd class="col-8" th:text="${currentBrochure.originalFilename}">file.pdf</dd>
+            <dt class="col-4">Size</dt><dd class="col-8" th:text="${currentBrochure.fileSize / 1024}+' KB'">Size</dd>
+            <dt class="col-4">Uploaded by</dt><dd class="col-8" th:text="${currentBrochure.uploadedBy.email}">organizer</dd>
+            <dt class="col-4">Uploaded at</dt><dd class="col-8" th:text="${#temporals.format(currentBrochure.uploadedAt,'dd MMM yyyy, HH:mm')}">Date</dd>
+          </dl>
+          <div class="d-flex gap-2 flex-wrap mb-3">
+            <a class="btn btn-primary" th:href="@{'/files/'+${currentBrochure.storedFilename}}" target="_blank" rel="noopener">Preview brochure</a>
+            <a class="btn btn-outline-primary" th:href="@{'/files/'+${currentBrochure.storedFilename}+'?download=true'}">Download brochure</a>
+          </div>
+          <div class="brochure-viewer" th:if="${currentBrochure.mimeType == 'application/pdf'}">
+            <iframe th:src="@{'/files/'+${currentBrochure.storedFilename}}" title="Brochure preview" loading="lazy"></iframe>
+          </div>
+          <p class="mt-3 mb-0" th:if="${currentBrochure.mimeType != 'application/pdf'}">
+            <img class="img-fluid rounded" th:src="@{'/files/'+${currentBrochure.storedFilename}}" alt="Brochure preview"/>
+          </p>
+        </div>
+      </div>
+
+      <div class="card p-4 mt-4" th:if="${!brochures.isEmpty()}">
+        <h5>Version history</h5>
+        <div class="table-wrap"><table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Version</th><th>File</th><th>Size</th><th>Status</th><th>Uploaded</th></tr></thead>
+          <tbody>
+            <tr th:each="b:${brochures}">
+              <td th:text="${b.versionNumber}">1</td>
+              <td><span th:text="${b.originalFilename}">file.pdf</span><br/><small class="text-muted" th:text="${b.mimeType}">type</small></td>
+              <td th:text="${b.fileSize / 1024}+' KB'">0 KB</td>
+              <td><span class="badge status-badge" th:attr="data-status=${b.status.name()}" th:text="${b.status}">Status</span></td>
+              <td th:text="${#temporals.format(b.uploadedAt,'dd MMM yyyy')}">Date</td>
+            </tr>
+          </tbody>
+        </table></div>
+      </div>
+    </section>
+  </div>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

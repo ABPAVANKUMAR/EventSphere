@@ -40,6 +40,21 @@
     revealEls.forEach(function (el) { io.observe(el); });
   }
 
+  /* File inputs: show selected filename + size + status next to the input */
+  document.querySelectorAll("[data-file-preview]").forEach(function (input) {
+    input.addEventListener("change", function () {
+      var target = input.parentElement.querySelector("[data-file-preview-status]");
+      if (!target) return;
+      var file = input.files && input.files[0];
+      if (!file) {
+        target.textContent = "No file selected";
+        return;
+      }
+      var kb = Math.max(1, Math.round(file.size / 1024));
+      target.textContent = file.name + " · " + kb + " KB · ready to upload";
+    });
+  });
+
   /* Shared confirm dialog for destructive / consequential forms: <form data-confirm="..."> */
   var pendingForm = null;
   var modalEl = document.getElementById("esConfirmModal");

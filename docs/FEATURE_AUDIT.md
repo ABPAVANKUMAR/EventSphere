@@ -64,6 +64,39 @@ Verified in this pass (`mvn clean test` — see test count in CHANGELOG):
   verified-institution badge, registered/seats-left figures from the new
   `registeredCount` model attribute.
 
+## Event Brochure Management pass (2026-12-13, later)
+
+Verified end-to-end by `BrochureWorkflowTest` (5 tests):
+
+- **Versioned metadata** (`EventBrochure`, table `event_brochures`): event, version number,
+  original filename, stored key (`brochures/<uuid>.<ext>` in the existing local
+  FileStorageService), MIME type, file size, uploaded-by, uploaded-at, status
+  (`PENDING/APPROVED/CORRECTION_REQUESTED/SUPERSEDED/REMOVED`), correction reason,
+  reviewer + reviewed-at. New table is additive under `ddl-auto=update`.
+- **Organizer**: dedicated “EVENT BROCHURE & DOCUMENTS” section on create/edit forms
+  (filename/size preview via `app.js`), brochure management page
+  (`GET/POST /organizer/events/{id}/brochure`, remove at `.../brochure/remove`) with
+  preview, download, version history; replace/remove in draft/rejected events via the
+  edit form, and corrected-version upload while an event is `PENDING_APPROVAL` with a
+  correction outstanding. Uploads are owner-only (OwnershipService) and re-validated
+  server-side (5 MB, PDF/JPG/PNG/WebP content-type + magic bytes, UUID storage names —
+  executables and spoofed files rejected). Physical files of superseded/removed
+  versions are preserved, never served publicly.
+- **Admin**: approval workspace shows the current brochure (filename, version, type,
+  size, uploader, date, status), Preview/Download, embedded PDF/image preview, and a
+  “Request corrected brochure” form (required reason → brochure `CORRECTION_REQUESTED`,
+  organizer notified in-app, audit entry). Approving an event approves its pending
+  brochure together; approval is **blocked (400)** while a correction is outstanding.
+- **File serving** (`FileController`): versioned brochures are served inline or as
+  `?download=true` attachment (original filename, RFC 5987 encoding); only `APPROVED`
+  brochures of public events are anonymous-accessible — pending/correction/superseded/
+  removed are owner-or-admin only. Legacy `brochureUrl` files (pre-versioning) keep the
+  previous public-if-event-public rule.
+- **Student**: “OFFICIAL EVENT BROCHURE” section on every public event page — embedded
+  PDF viewer (or image), title, MIME type + size, View/Download buttons, mobile note;
+  otherwise exactly “Brochure not available for this event yet.” with no empty viewer.
+  Brochure upload remains optional (no category/policy gate implemented).
+
 ## Known partial / deferred
 
 - Event "hybrid" mode is represented by the existing online flag + venue (no separate enum).

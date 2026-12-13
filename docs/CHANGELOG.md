@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-13 — Event Brochure Management System (versioned upload, admin correction, student viewer)
+
+- New `event_brochures` metadata/versioning (original/stored filename, MIME, size,
+  uploader, timestamps, status, correction reason, reviewer) on the existing local
+  `FileStorageService` (5 MB, content-type + magic-byte validation, UUID names).
+- Organizer: brochure/poster section on create/edit forms with filename/size feedback,
+  dedicated brochure page (`/organizer/events/{id}/brochure`) with preview, download,
+  replace/remove and version history; corrected uploads accepted while a correction
+  is outstanding on a pending event. Owner-only.
+- Admin: brochure panel in Event Approval Management (preview/download/embedded PDF),
+  “Request corrected brochure” (reason required, organizer notified + audited);
+  event approval approves the pending brochure and is blocked while a correction
+  is outstanding.
+- Serving: `APPROVED` brochures of public events are student-accessible (inline or
+  `?download=true` attachment); pending/corrected/superseded/removed versions are
+  owner/admin only. Student event pages gain an “OFFICIAL EVENT BROCHURE” embedded
+  viewer with the clean empty-state message. Legacy brochure URLs keep working.
+- Also fixed a pre-existing `event-edit.html` date-pattern bug (`T` unquoted).
+- Tests: +`BrochureWorkflowTest` (5) covering upload → admin preview → correction →
+  blocked approval → corrected v2 → approve+publish → student view/download,
+  non-owner upload rejection, spoofed/executable rejection, and the empty state.
+
 ## 2026-12-13 — UI/UX transformation (design system, role dashboards, Admin Event Approval Management)
 
 - Design system: role accent tokens/pills (student, organizer, admin, institution),

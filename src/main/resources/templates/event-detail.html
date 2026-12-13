@@ -31,12 +31,42 @@
                 <p th:if="${event.posterUrl != null}">
                     <img class="img-fluid rounded" th:src="${event.posterUrl.startsWith('http') ? event.posterUrl : '/files/' + event.posterUrl}" alt="Event poster"/>
                 </p>
-                <p th:if="${event.brochureUrl != null}">
-                    <a class="btn btn-outline-primary" th:href="${event.brochureUrl.startsWith('http') ? event.brochureUrl : '/files/' + event.brochureUrl}" target="_blank" rel="noopener">
-                        View or download event brochure
-                    </a>
-                </p>
             </div>
+
+            <section class="card p-4 mt-4" aria-label="Official event brochure">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <h5 class="fw-bold mb-0">OFFICIAL EVENT BROCHURE</h5>
+                    <span class="badge badge-verified" th:if="${brochureAvailable}">Admin approved</span>
+                </div>
+                <div th:if="${brochure != null}">
+                    <p class="mb-1"><strong th:text="${brochure.originalFilename}">brochure.pdf</strong>
+                        · <span th:text="${brochure.mimeType}">application/pdf</span>
+                        · <span th:text="${brochure.fileSize / 1024}+' KB'">Size</span>
+                        · Version <span th:text="${brochure.versionNumber}">1</span></p>
+                    <div class="d-flex gap-2 flex-wrap mb-3">
+                        <a class="btn btn-primary" th:href="@{'/files/'+${brochure.storedFilename}}" target="_blank" rel="noopener">View Brochure</a>
+                        <a class="btn btn-outline-primary" th:href="@{'/files/'+${brochure.storedFilename}+'?download=true'}">Download Brochure</a>
+                    </div>
+                    <div class="brochure-viewer" th:if="${brochure.mimeType == 'application/pdf'}">
+                        <iframe th:src="@{'/files/'+${brochure.storedFilename}}" title="Official event brochure preview" loading="lazy"></iframe>
+                    </div>
+                    <p class="small text-muted mt-2 mb-0 d-md-none">On mobile, tap View or Download to open the full brochure.</p>
+                    <img class="img-fluid rounded" th:if="${brochure.mimeType != 'application/pdf'}" th:src="@{'/files/'+${brochure.storedFilename}}" alt="Official event brochure"/>
+                </div>
+                <div th:if="${brochure == null and legacyBrochureUrl != null}">
+                    <p class="mb-1"><strong th:text="${event.name}+' brochure'">Event brochure</strong></p>
+                    <div class="d-flex gap-2 flex-wrap mb-3">
+                        <a class="btn btn-primary" th:href="${legacyBrochureUrl}" target="_blank" rel="noopener">View Brochure</a>
+                        <a class="btn btn-outline-primary" th:href="${legacyBrochureUrl.startsWith('http') ? legacyBrochureUrl : legacyBrochureUrl + '?download=true'}" target="_blank" rel="noopener">Download Brochure</a>
+                    </div>
+                    <div class="brochure-viewer" th:if="${legacyBrochureIsPdf}">
+                        <iframe th:src="${legacyBrochureUrl}" title="Official event brochure preview" loading="lazy"></iframe>
+                    </div>
+                    <p class="small text-muted mt-2 mb-0 d-md-none">On mobile, tap View or Download to open the full brochure.</p>
+                    <img class="img-fluid rounded" th:if="${!legacyBrochureIsPdf}" th:src="${legacyBrochureUrl}" alt="Official event brochure"/>
+                </div>
+                <p class="text-muted mb-0" th:if="${!brochureAvailable}">Brochure not available for this event yet.</p>
+            </section>
         </div>
         <div class="col-lg-4">
             <div class="card p-4 sticky-top" style="top:90px">

@@ -68,12 +68,63 @@
 
           <p class="small text-muted mb-3" th:if="${e.fullDescription}" th:text="${#strings.abbreviate(e.fullDescription,320)}">Description</p>
 
+          <!-- Brochure review -->
+          <section class="card p-3 mb-3" style="box-shadow:none" aria-label="Event brochure">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+              <h6 class="fw-bold mb-0">OFFICIAL EVENT BROCHURE</h6>
+              <span class="badge status-badge" th:if="${brochureByEvent != null and brochureByEvent[e.id] != null}"
+                    th:attr="data-status=${brochureByEvent[e.id].status.name()}" th:text="${brochureByEvent[e.id].status}">Brochure status</span>
+            </div>
+            <div th:if="${brochureByEvent != null and brochureByEvent[e.id] != null}" th:with="b=${brochureByEvent[e.id]}">
+              <p class="small mb-1">
+                <strong th:text="${b.originalFilename}">brochure.pdf</strong>
+                · Version <span th:text="${b.versionNumber}">1</span>
+                · <span th:text="${b.mimeType}">application/pdf</span>
+                · <span th:text="${b.fileSize / 1024}+' KB'">Size</span>
+                · Uploaded by <span th:text="${b.uploadedBy.email}">organizer</span>
+                · <span th:text="${#temporals.format(b.uploadedAt,'dd MMM yyyy, HH:mm')}">Date</span>
+              </p>
+              <p class="small text-danger mb-2" th:if="${b.correctionReason != null}" th:text="${'Correction requested: '+b.correctionReason}">Correction reason</p>
+              <p class="small text-muted mb-2">Check dates, venue, fees and eligibility in the brochure against the application above before approving.</p>
+              <div class="d-flex gap-2 flex-wrap mb-2">
+                <a class="btn btn-sm btn-primary" th:href="@{'/files/'+${b.storedFilename}}" target="_blank" rel="noopener">Preview brochure</a>
+                <a class="btn btn-sm btn-outline-primary" th:href="@{'/files/'+${b.storedFilename}+'?download=true'}">Download brochure</a>
+              </div>
+              <details>
+                <summary class="small fw-bold">Embedded preview</summary>
+                <div class="brochure-viewer mt-2" th:if="${b.mimeType == 'application/pdf'}">
+                  <iframe th:src="@{'/files/'+${b.storedFilename}}" title="Brochure PDF preview" loading="lazy"></iframe>
+                </div>
+                <img class="img-fluid rounded mt-2" th:if="${b.mimeType != 'application/pdf'}" th:src="@{'/files/'+${b.storedFilename}}" alt="Brochure preview"/>
+              </details>
+            </div>
+            <div th:if="${(brochureByEvent == null or brochureByEvent[e.id] == null) and e.brochureUrl != null}">
+              <p class="small mb-2">Legacy brochure on file (uploaded before brochure versioning):
+                <a th:href="${e.brochureUrl.startsWith('http') ? e.brochureUrl : '/files/' + e.brochureUrl}" target="_blank" rel="noopener">Preview brochure</a>
+                · <a th:href="${e.brochureUrl.startsWith('http') ? e.brochureUrl : '/files/' + e.brochureUrl + '?download=true'}" target="_blank" rel="noopener">Download brochure</a>
+              </p>
+            </div>
+            <p class="small text-muted mb-0" th:if="${(brochureByEvent == null or brochureByEvent[e.id] == null) and e.brochureUrl == null}">No brochure uploaded for this event.</p>
+
+            <form class="reject-box mt-3" th:if="${brochureByEvent != null and brochureByEvent[e.id] != null and brochureByEvent[e.id].status.name() == 'PENDING'}"
+                  th:action="@{'/admin/events/'+${e.id}+'/brochure/correction'}" method="post"
+                  data-confirm="Request a corrected brochure? The event stays pending until the organizer uploads a new version.">
+              <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+              <label class="form-label small fw-bold mb-1" th:for="${'correction-'+e.id}">Request corrected brochure (reason required)</label>
+              <div class="d-flex gap-2">
+                <input class="form-control" th:id="${'correction-'+e.id}" name="reason" placeholder="e.g. Brochure shows wrong date/venue/fee" required/>
+                <button class="btn btn-warning flex-shrink-0">Request correction</button>
+              </div>
+            </form>
+          </section>
+
           <div class="row g-3 align-items-start">
             <div class="col-lg-5">
               <form th:action="@{'/admin/events/'+${e.id}+'/approve'}" method="post" data-confirm="Approve and publish this event to eligible students?">
                 <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
                 <button class="btn btn-success w-100">Approve and publish</button>
-                <small class="text-muted d-block mt-1">Eligible students are notified immediately on approval.</small>
+                <small class="text-muted d-block mt-1">Eligible students are notified immediately on approval. The current brochure version is approved with the event.</small>
+                <small class="text-danger d-block mt-1" th:if="${brochureByEvent != null and brochureByEvent[e.id] != null and brochureByEvent[e.id].status.name() == 'CORRECTION_REQUESTED'}">Approval is blocked until the organizer uploads a corrected brochure.</small>
               </form>
             </div>
             <div class="col-lg-7">
