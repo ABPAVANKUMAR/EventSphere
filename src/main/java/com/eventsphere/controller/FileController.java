@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -46,6 +47,7 @@ public class FileController {
     }
 
     @GetMapping("/files/{category}/{filename}")
+    @Transactional(readOnly = true)
     public ResponseEntity<FileSystemResource> serve(@PathVariable String category,
                                                       @PathVariable String filename,
                                                       @RequestParam(defaultValue = "false") boolean download,
@@ -57,7 +59,11 @@ public class FileController {
         EventBrochure brochure = null;
         Event event;
         if (category.equals("brochures") && brochures != null) {
-            brochure = brochures.findByStoredFilename(key).orElse(null);
+            // Fetch-joined event+organizer: all authorization metadata is materialized
+            // while the transaction/session is still active (no lazy proxy access later).
+            brochure = brochures.findByStoredFilenameWithEvent(key)
+                    .or(() -> brochures.findByStoredFilename(key))
+                    .orElse(null);
         }
         if (brochure != null) {
             event = brochure.getEvent();

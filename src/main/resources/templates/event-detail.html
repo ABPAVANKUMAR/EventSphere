@@ -93,7 +93,7 @@
                         <button class="btn btn-gradient w-100">Register now</button>
                     </form>
                 </div>
-                <div sec:authorize="isAnonymous()"><a class="btn btn-gradient w-100" th:href="@{/login}">Login to register</a></div>
+                <div sec:authorize="isAnonymous()"><a class="btn btn-gradient w-100" th:href="@{/login(returnTo=${'/events/'+event.id})}">Login to register</a></div>
             </div>
         </div>
     </div>

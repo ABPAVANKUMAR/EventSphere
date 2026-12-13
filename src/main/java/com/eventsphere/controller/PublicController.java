@@ -128,7 +128,13 @@ public class PublicController {
     }
 
     @GetMapping("/login")
-    public String login() {
+    public String login(@RequestParam(required = false) String returnTo,
+                        jakarta.servlet.http.HttpSession session) {
+        if (returnTo != null && returnTo.startsWith("/") && !returnTo.startsWith("//")
+                && !returnTo.contains("://") && returnTo.length() <= 200
+                && !returnTo.startsWith("/login")) {
+            session.setAttribute("returnTo", returnTo);
+        }
         return "login";
     }
 
@@ -401,12 +407,21 @@ public class PublicController {
         return "event-detail";
     }
 
+    @GetMapping("/events/{id}/register")
+    public String registerViaGet(@PathVariable Long id) {
+        // Registration is POST-only (CSRF-protected); send browsers back to the event page.
+        return "redirect:/events/" + id;
+    }
+
     @PostMapping("/events/{id}/register")
     public String register(
             @PathVariable Long id,
             Principal principal,
             Model model) {
 
+        if (principal == null) {
+            return "redirect:/events/" + id;
+        }
         User user = users.findByEmail(principal.getName()).orElseThrow();
         Event event = events.findById(id).orElseThrow();
 
@@ -415,7 +430,16 @@ public class PublicController {
             return "redirect:/student/registrations?success";
         } catch (IllegalArgumentException e) {
             model.addAttribute("error", e.getMessage());
-        model.addAttribute("event", event);
+            model.addAttribute("event", event);
+            model.addAttribute("registered", registrations.findByEventAndStudent(event, user).isPresent());
+            var approvedBrochure = brochureService.approvedForPublic(event);
+            approvedBrochure.ifPresent(b -> model.addAttribute("brochure", b));
+            String legacyBrochureUrl = approvedBrochure.isPresent() ? null : event.getBrochureUrl();
+            model.addAttribute("brochureAvailable", approvedBrochure.isPresent() || legacyBrochureUrl != null);
+            if (legacyBrochureUrl != null) {
+                model.addAttribute("legacyBrochureUrl", legacyBrochureUrl.startsWith("http") ? legacyBrochureUrl : "/files/" + legacyBrochureUrl);
+                model.addAttribute("legacyBrochureIsPdf", legacyBrochureUrl.toLowerCase().endsWith(".pdf"));
+            }
         model.addAttribute("registeredCount", registrations.countByEventAndStatusIn(event,
                 List.of(RegistrationStatus.PENDING, RegistrationStatus.APPROVED, RegistrationStatus.CONFIRMED)));
             return "event-detail";

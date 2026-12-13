@@ -43,7 +43,21 @@ public class SecurityConfig {
                 .requestMatchers("/organizer/**").hasRole("ORGANIZER")
                 .requestMatchers("/student/**").hasRole("STUDENT")
                 .anyRequest().authenticated())
-            .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/", true).permitAll())
+            .formLogin(form -> form.loginPage("/login")
+                    .successHandler((request, response, authentication) -> {
+                        String target = "/";
+                        var session = request.getSession(false);
+                        if (session != null) {
+                            Object returnTo = session.getAttribute("returnTo");
+                            session.removeAttribute("returnTo");
+                            if (returnTo instanceof String url && url.startsWith("/")
+                                    && !url.startsWith("//") && !url.contains("://") && url.length() <= 200) {
+                                target = url;
+                            }
+                        }
+                        response.sendRedirect(request.getContextPath() + target);
+                    })
+                    .permitAll())
             .logout(logout -> logout.logoutSuccessUrl("/").permitAll())
             .csrf(csrf -> csrf.ignoringRequestMatchers("/h2-console/**"))
             .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));
