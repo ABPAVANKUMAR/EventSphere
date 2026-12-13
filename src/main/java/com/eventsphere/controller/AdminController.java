@@ -19,15 +19,16 @@ public class AdminController {
     private final AuditLogService auditLogs;
     private final EventPublicationNotificationService publicationNotifications;
     private final OrganizerApprovalService organizerApproval;
+    private final com.eventsphere.repository.AuditLogRepository auditLogRepository;
     public AdminController(UserRepository users,InstitutionRepository institutions,UniversityRepository universities,DepartmentRepository departments,
             EventRepository events,OrganizerProfileRepository organizers,RegistrationRepository registrations,EventCategoryRepository categories,
             AuditLogService auditLogs, EventPublicationNotificationService publicationNotifications,
-            OrganizerApprovalService organizerApproval){
+            OrganizerApprovalService organizerApproval, com.eventsphere.repository.AuditLogRepository auditLogRepository){
         this.users=users;this.institutions=institutions;this.universities=universities;this.departments=departments;this.events=events;
         this.organizers=organizers;this.registrations=registrations;this.categories=categories;
         this.auditLogs=auditLogs;
         this.publicationNotifications=publicationNotifications;
-        this.organizerApproval=organizerApproval;
+        this.organizerApproval=organizerApproval; this.auditLogRepository=auditLogRepository;
     }
     private User user(UserDetails details){return users.findByEmail(details.getUsername()).orElseThrow();}
     @GetMapping public String dashboard(Model m){
@@ -38,6 +39,7 @@ public class AdminController {
                 .filter(profile -> !profile.isEffectivelyApproved()).toList());
         m.addAttribute("categories",categories.findAll());
         m.addAttribute("allInstitutions",institutions.findAll());
+        m.addAttribute("allUniversities",universities.findAll());
         return "admin-dashboard";
     }
     @PostMapping("/events/{id}/approve") @Transactional
@@ -70,6 +72,21 @@ public class AdminController {
         institutions.save(i);
         auditLogs.record(actor,"ADMIN_INSTITUTION_VERIFIED","INSTITUTION",i.getId(),i.getName()+" ("+i.getCode()+")");
         return "redirect:/admin";
+    }
+    @PostMapping("/universities/{id}/verify") @Transactional
+    public String verifyUniversity(@AuthenticationPrincipal UserDetails details,@PathVariable Long id){
+        User actor=user(details);
+        University u=universities.findById(id).orElseThrow();
+        if(u.isVerified()) throw new IllegalArgumentException("University is already verified.");
+        u.setVerified(true); universities.save(u);
+        auditLogs.record(actor,"ADMIN_UNIVERSITY_VERIFIED","UNIVERSITY",u.getId(),u.getName()+" ("+u.getCode()+")");
+        return "redirect:/admin";
+    }
+    @GetMapping("/audit-log")
+    public String auditLog(Model m){
+        m.addAttribute("logs",auditLogRepository.findAllByOrderByCreatedAtDesc(
+                org.springframework.data.domain.PageRequest.of(0,100)));
+        return "admin-audit";
     }
     @PostMapping("/institutions") public String institution(@RequestParam String name,@RequestParam String code,@RequestParam String institutionType,
             @RequestParam(required=false) Long universityId,@RequestParam String state,@RequestParam String city,@RequestParam String email,@RequestParam(required=false) String website){

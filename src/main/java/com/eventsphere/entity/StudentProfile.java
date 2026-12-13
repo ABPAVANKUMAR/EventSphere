@@ -16,5 +16,6 @@ public class StudentProfile {
     private String preferredParticipationType;
     private String course;
     private String phone;
+    private boolean publicProfile;
     private int xp;
 }

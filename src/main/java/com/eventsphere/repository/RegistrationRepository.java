@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.springframework.data.repository.query.Param;
 public interface RegistrationRepository extends JpaRepository<Registration,Long> {
     Optional<Registration> findByEventAndStudent(Event event, User student);
+    Optional<Registration> findByReference(String reference);
     List<Registration> findByStudent(User student);
     List<Registration> findByEvent(Event event);
     List<Registration> findByEventIn(List<Event> events);

@@ -139,6 +139,14 @@
                     <label class="form-label">Meeting link</label>
                     <input class="form-control" name="meetingLink"/>
                 </div>
+                <div class="col-md-5">
+                    <label class="form-label">External college participants</label>
+                    <select class="form-select" name="allowExternalCollegeParticipants">
+                        <option value="false">Only eligible students (scope rules apply)</option>
+                        <option value="true">Allow students from other colleges</option>
+                    </select>
+                    <div class="form-text">Inter-college, national and international events always allow external colleges. For department / intra-college / university / state events, choose “Allow” to open registration beyond the host college (explicit eligibility lists still apply).</div>
+                </div>
                 <div class="col-md-3">
                     <label class="form-label">Fee</label>
                     <input class="form-control" type="number" step="0.01" name="registrationFee" value="0"/>

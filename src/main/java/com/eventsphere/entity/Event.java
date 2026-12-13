@@ -74,6 +74,8 @@ public class Event {
 
     private boolean online;
 
+    private boolean allowExternalCollegeParticipants;
+
     private String meetingLink;
 
     private double registrationFee;
@@ -136,5 +138,12 @@ public class Event {
 
     @Version
     private long version;
+
+    public boolean isExternalCollegeAllowed() {
+        return allowExternalCollegeParticipants
+                || level == EventLevel.INTER_COLLEGE
+                || level == EventLevel.NATIONAL
+                || level == EventLevel.INTERNATIONAL;
+    }
 }
 

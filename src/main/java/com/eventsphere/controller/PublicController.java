@@ -90,7 +90,13 @@ public class PublicController {
 
     @GetMapping("/")
     public String home(Authentication auth, Model model) {
-        model.addAttribute("events", events.findByStatusIn(publicEventStatuses()));
+        var publicEvents = events.findByStatusIn(publicEventStatuses());
+        model.addAttribute("events", publicEvents);
+        model.addAttribute("institutionCount", institutions.count());
+        model.addAttribute("universityCount", universities.count());
+        model.addAttribute("publicEventCount", (long) publicEvents.size());
+        model.addAttribute("registrationCount", registrations.count());
+        model.addAttribute("categories", categoriesList());
 
         if (auth != null) {
             if (auth.getAuthorities().stream()
@@ -399,6 +405,22 @@ public class PublicController {
             model.addAttribute("event", event);
             return "event-detail";
         }
+    }
+
+    @GetMapping("/passport/{userId}")
+    public String achievementPassport(@PathVariable Long userId, Model model) {
+        User student = users.findById(userId).orElseThrow();
+        var profile = profiles.findByUser(student)
+                .filter(StudentProfile::isPublicProfile)
+                .orElseThrow(() -> new NoSuchElementException("Achievement passport not found"));
+        model.addAttribute("student", student);
+        model.addAttribute("profile", profile);
+        model.addAttribute("certificates", certificateRepository.findByStudentOrderByIssuedAtDesc(student));
+        model.addAttribute("participationCount", registrations.findByStudent(student).stream()
+                .filter(r -> r.getStatus() == RegistrationStatus.APPROVED
+                        || r.getStatus() == RegistrationStatus.CONFIRMED)
+                .count());
+        return "passport";
     }
 
     @GetMapping("/certificates/verify/{reference}")

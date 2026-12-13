@@ -8,6 +8,7 @@ import java.io.IOException;
 import com.eventsphere.service.OwnershipService;
 import com.eventsphere.service.CrowdPulseService;
 import com.eventsphere.service.AuditLogService;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
@@ -31,6 +32,7 @@ public class OrganizerController {
     private final FileStorageService fileStorage;
     private final OrganizerProfileRepository organizerProfiles;
     private final CrowdPulseService crowdPulse;
+    private final com.eventsphere.service.EventQrPassService qrPasses;
     private final NotificationRepository notifications;
     private final AuditLogService auditLogs;
     public OrganizerController(UserRepository users,EventRepository events,InstitutionRepository institutions,DepartmentRepository departments,
@@ -38,14 +40,14 @@ public class OrganizerController {
             MissionRepository missions,MissionCompletionRepository completions,HeroNominationRepository heroes,
             CertificateRepository certificates,XPService xp,OwnershipService ownership,
             OrganizerProfileRepository organizerProfiles, FileStorageService fileStorage,
-            CrowdPulseService crowdPulse, NotificationRepository notifications, AuditLogService auditLogs){
+            CrowdPulseService crowdPulse, NotificationRepository notifications, AuditLogService auditLogs, com.eventsphere.service.EventQrPassService qrPasses){
         this.users=users;this.events=events;this.institutions=institutions;this.departments=departments;this.categories=categories;
         this.universities=universities;
         this.registrations=registrations;this.attendance=attendance;this.winners=winners;this.missions=missions;
         this.completions=completions;this.heroes=heroes;this.certificates=certificates;this.xp=xp;
         this.ownership=ownership; this.organizerProfiles=organizerProfiles; this.fileStorage=fileStorage;
         this.crowdPulse=crowdPulse;
-        this.notifications=notifications;
+        this.notifications=notifications; this.qrPasses=qrPasses;
         this.auditLogs=auditLogs;
     }
     private User user(UserDetails d){return users.findByEmail(d.getUsername()).orElseThrow();}
@@ -76,7 +78,7 @@ public class OrganizerController {
             @RequestParam(required=false) java.util.Set<String> eligibleCourses,
             @RequestParam int maxTeamSize,@RequestParam int capacity,@RequestParam LocalDateTime registrationClose,@RequestParam LocalDate eventDate,
             @RequestParam LocalTime startTime,@RequestParam LocalTime endTime,@RequestParam String venue,@RequestParam String city,
-            @RequestParam String state,@RequestParam String country,@RequestParam boolean online,@RequestParam(required=false) String meetingLink,
+            @RequestParam String state,@RequestParam String country,@RequestParam boolean online,@RequestParam(defaultValue="false") boolean allowExternalCollegeParticipants,@RequestParam(required=false) String meetingLink,
             @RequestParam double registrationFee,@RequestParam String rules,@RequestParam(required=false) String action,
             @RequestParam(required=false) MultipartFile poster,@RequestParam(required=false) MultipartFile brochure) throws IOException {
         User organizer=user(d);
@@ -132,7 +134,7 @@ public class OrganizerController {
         }
         e.setOrganizer(organizer);e.setParticipationType(participationType);e.setMinTeamSize(minTeamSize);e.setMaxTeamSize(maxTeamSize);e.setCapacity(capacity);
         e.setRegistrationOpen(LocalDateTime.now());e.setRegistrationClose(registrationClose);e.setEventDate(eventDate);e.setStartTime(startTime);e.setEndTime(endTime);
-        e.setVenue(venue);e.setCity(city);e.setState(state);e.setCountry(country);e.setOnline(online);e.setMeetingLink(meetingLink);
+        e.setVenue(venue);e.setCity(city);e.setState(state);e.setCountry(country);e.setOnline(online);e.setAllowExternalCollegeParticipants(allowExternalCollegeParticipants);e.setMeetingLink(meetingLink);
         e.setRegistrationFee(registrationFee);e.setRules(rules);e.setStatus("submit".equals(action)?EventStatus.PENDING_APPROVAL:EventStatus.DRAFT);
         e.setPosterUrl(fileStorage.storePoster(poster));
         e.setBrochureUrl(fileStorage.storeBrochure(brochure));
@@ -197,6 +199,42 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
         r.setStatus(RegistrationStatus.APPROVED);registrations.save(r);
         return "redirect:/organizer/events/"+r.getEvent().getId()+"/registrations";
     }
+    @PostMapping("/events/{id}/attendance/scan")
+    @Transactional
+    public String scanQrPass(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,
+                             @RequestParam String passCode,RedirectAttributes flash){
+        Event e=events.findById(id).orElseThrow();ownership.requireEventOwner(user(d),e);
+        String back="/organizer/events/"+id+"/registrations";
+        try {
+            if(!qrPasses.verify(passCode)) throw new IllegalArgumentException("Invalid event pass code.");
+            String reference=qrPasses.referenceOf(passCode);
+            Registration registration=registrations.findByReference(reference)
+                    .orElseThrow(() -> new IllegalArgumentException("No registration found for this pass."));
+            if(!registration.getEvent().getId().equals(e.getId()))
+                throw new IllegalArgumentException("This pass belongs to a different event.");
+            if(registration.getStatus()!=RegistrationStatus.CONFIRMED
+                    && registration.getStatus()!=RegistrationStatus.APPROVED)
+                throw new IllegalArgumentException("Only confirmed participants can check in with a QR pass.");
+            User s=registration.getStudent();
+            Attendance a=attendance.findByEventAndStudent(e,s).orElse(null);
+            if(a!=null && a.isPresent()){
+                flash.addFlashAttribute("message","Already checked in: "+s.getFullName()+" at "+a.getMarkedAt());
+                return "redirect:"+back;
+            }
+            if(a==null){ a=new Attendance(); a.setEvent(e); a.setStudent(s); }
+            a.setPresent(true); a.setMarkedAt(java.time.Instant.now());
+            a=attendance.save(a);
+            xp.award(s,50,"Verified event attendance","attendance-"+e.getId()+"-"+s.getId());
+            auditLogs.record(user(d),"ORGANIZER_QR_CHECKIN","ATTENDANCE",a.getId(),
+                    "eventId="+e.getId()+";studentId="+s.getId()+";reference="+reference);
+            notifyStudent(s,"Attendance confirmed for "+e.getName()+".");
+            flash.addFlashAttribute("message","Checked in: "+s.getFullName());
+            return "redirect:"+back;
+        } catch (IllegalArgumentException ex) {
+            flash.addFlashAttribute("error",ex.getMessage());
+            return "redirect:"+back;
+        }
+    }
     @PostMapping("/attendance")
     @Transactional
     public String attendance(@AuthenticationPrincipal UserDetails d,@RequestParam Long eventId,@RequestParam Long studentId,@RequestParam boolean present){
@@ -208,9 +246,11 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
                 && registration.getStatus()!=RegistrationStatus.APPROVED)
             throw new IllegalArgumentException("Only confirmed participants can have attendance recorded");
         Attendance a=attendance.findByEventAndStudent(e,s).orElse(new Attendance());
-        a.setEvent(e);a.setStudent(s);a.setPresent(present);a.setMarkedAt(Instant.now());
+        boolean wasPresent=a.isPresent();
+        a.setEvent(e);a.setStudent(s);a.setPresent(present);a.setMarkedAt(java.time.Instant.now());
         a=attendance.save(a);
-        if(present) xp.award(s,50,"Verified event attendance","attendance-"+e.getId()+"-"+s.getId());
+        if(present){ xp.award(s,50,"Verified event attendance","attendance-"+e.getId()+"-"+s.getId());
+            if(!wasPresent) notifyStudent(s,"Attendance confirmed for "+e.getName()+"."); }
         auditLogs.record(user(d),present?"ORGANIZER_ATTENDANCE_MARKED_PRESENT":"ORGANIZER_ATTENDANCE_MARKED_ABSENT",
                 "ATTENDANCE",a.getId(),"eventId="+e.getId()+";studentId="+s.getId());
         return "redirect:/organizer/events/"+eventId+"/registrations";
@@ -336,6 +376,7 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
         certificate.setIssuedBy(user(d).getFullName()+" <"+user(d).getEmail()+">");
         certificate.setReference("CERT-"+UUID.randomUUID().toString().substring(0,10).toUpperCase());
         certificate=certificates.save(certificate);
+        notifyStudent(student,"Certificate issued: "+certificate.getType()+" for "+event.getName()+". Open your Certificate Centre to download it.");
         auditLogs.record(user(d),"ORGANIZER_CERTIFICATE_ISSUED","CERTIFICATE",certificate.getId(),
                 "eventId="+event.getId()+";studentId="+student.getId()+";type="+certificate.getType());
         return "redirect:/organizer/events/"+event.getId()+"/registrations";
@@ -356,7 +397,7 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
             @RequestParam LocalDateTime registrationClose,@RequestParam LocalDate eventDate,
             @RequestParam LocalTime startTime,@RequestParam LocalTime endTime,@RequestParam String venue,
             @RequestParam String city,@RequestParam String state,@RequestParam String country,
-            @RequestParam boolean online,@RequestParam(required=false) String meetingLink,
+            @RequestParam boolean online,@RequestParam(defaultValue="false") boolean allowExternalCollegeParticipants,@RequestParam(required=false) String meetingLink,
             @RequestParam double registrationFee,@RequestParam String rules,@RequestParam int capacity,
             @RequestParam(required=false) String action,
             @RequestParam(required=false) MultipartFile poster,@RequestParam(required=false) MultipartFile brochure) throws IOException {
@@ -365,7 +406,7 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
             throw new IllegalArgumentException("Only draft or rejected events can be edited");
         e.setName(name); e.setShortDescription(shortDescription); e.setFullDescription(fullDescription);
         e.setRegistrationClose(registrationClose); e.setEventDate(eventDate); e.setStartTime(startTime); e.setEndTime(endTime);
-        e.setVenue(venue); e.setCity(city); e.setState(state); e.setCountry(country); e.setOnline(online);
+        e.setVenue(venue); e.setCity(city); e.setState(state); e.setCountry(country); e.setOnline(online);e.setAllowExternalCollegeParticipants(allowExternalCollegeParticipants);
         e.setMeetingLink(meetingLink); e.setRegistrationFee(registrationFee); e.setRules(rules); e.setCapacity(capacity);
         String newPoster=fileStorage.storePoster(poster);
         if(newPoster!=null) e.setPosterUrl(newPoster);

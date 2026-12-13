@@ -44,6 +44,13 @@ public class EventEligibilityService {
                     || !event.getEligibleUniversities().contains(profile.getInstitution().getUniversity())))
             throw new IllegalArgumentException("Student university is not eligible");
 
+        // Organizers may explicitly open otherwise-restricted scopes to external-college
+        // participants. Explicit eligible institution/department/university/course/year
+        // restrictions above still apply in all cases.
+        if (event.isAllowExternalCollegeParticipants()) {
+            return;
+        }
+
         switch (event.getLevel()) {
             case DEPARTMENT -> requireDepartment(event, profile);
             case INTER_DEPARTMENT -> requireInterDepartment(event, profile);

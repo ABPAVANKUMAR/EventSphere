@@ -5,6 +5,17 @@
 <nav th:replace="~{fragments :: nav}"></nav>
 <main class="container py-5">
     <h2 th:text="${event.name}+' — Registrations'"></h2>
+    <div class="alert alert-success" th:if="${message}" th:text="${message}"></div>
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+    <div class="card p-3 mt-3">
+        <form th:action="@{'/organizer/events/'+${event.id}+'/attendance/scan'}" method="post" class="d-flex gap-2">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <label class="visually-hidden" for="passCode">Event QR pass code</label>
+            <input id="passCode" class="form-control" name="passCode" placeholder="Scan or paste the student's Event QR pass code (reference.signature)" required/>
+            <button class="btn btn-gradient" type="submit" style="white-space:nowrap">Check in</button>
+        </form>
+        <div class="form-text">Paste the code from a student's QR pass to record verified attendance. Duplicate scans are detected and ignored.</div>
+    </div>
     <div class="table-wrap card p-3 mt-3">
         <table class="table align-middle">
             <thead>

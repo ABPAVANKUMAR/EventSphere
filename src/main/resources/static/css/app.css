@@ -59,6 +59,16 @@ a{transition:color .15s ease}
   background:linear-gradient(135deg,#0d9488,#38bdf8)}
 .poster-placeholder[data-category="Entrepreneurship"],.theme-banner[data-category="Entrepreneurship"]{
   background:linear-gradient(135deg,#1d4ed8,#7c3aed 60%,#f59e0b)}
+.poster-placeholder[data-category="Robotics"],.theme-banner[data-category="Robotics"]{
+  background:linear-gradient(135deg,#334155,#ea580c 70%,#f59e0b)}
+.poster-placeholder[data-category="Artificial Intelligence"],.theme-banner[data-category="Artificial Intelligence"]{
+  background:linear-gradient(135deg,#312e81,#7c3aed 50%,#06b6d4)}
+.poster-placeholder[data-category="Coding Competition"],.theme-banner[data-category="Coding Competition"]{
+  background:linear-gradient(135deg,#052e16,#166534 55%,#0ea5e9)}
+.poster-placeholder[data-category="Management"],.theme-banner[data-category="Management"]{
+  background:linear-gradient(135deg,#0f2a52,#1d4ed8 55%,#d4af37)}
+.poster-placeholder[data-category="Research"],.theme-banner[data-category="Research"]{
+  background:linear-gradient(135deg,#134e4a,#0f766e 60%,#a3e635)}
 .theme-banner{border-radius:var(--radius);color:#fff;padding:2rem;box-shadow:var(--shadow);background:linear-gradient(135deg,var(--blue),var(--violet))}
 
 /* ---------- Pages / dashboards ---------- */

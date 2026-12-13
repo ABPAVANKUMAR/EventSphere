@@ -13,8 +13,11 @@ import java.util.Base64;
 public class CertificateQrService {
 
     public String verificationQrDataUri(String reference) {
+        return qrDataUri("/certificates/verify/" + reference);
+    }
+
+    public String qrDataUri(String content) {
         try {
-            String content = "/certificates/verify/" + reference;
             BitMatrix matrix = new QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 220, 220);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             MatrixToImageWriter.writeToStream(matrix, "PNG", out);

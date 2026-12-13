@@ -19,6 +19,8 @@
                 <hr/>
                 <h5>About</h5><p th:text="${event.fullDescription}"></p>
                 <h5>Rules and eligibility</h5><p th:text="${event.rules}"></p>
+                <p class="mb-1"><span class="badge bg-info text-dark" th:if="${event.externalCollegeAllowed}">External college participants welcome</span><span class="badge bg-secondary" th:unless="${event.externalCollegeAllowed}">Restricted to eligible participants of the host institution scope</span></p>
+                <p class="small text-muted" th:text="${'Scope: '+event.level}"></p>
                 <p th:if="${event.posterUrl != null}">
                     <img class="img-fluid rounded" th:src="${event.posterUrl.startsWith('http') ? event.posterUrl : '/files/' + event.posterUrl}" alt="Event poster"/>
                 </p>

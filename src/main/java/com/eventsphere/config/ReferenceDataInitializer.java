@@ -18,6 +18,7 @@ public class ReferenceDataInitializer implements CommandLineRunner {
     private static final List<String> CATEGORIES = List.of(
             "Technical", "Non-Technical", "Cultural", "Sports", "Academic", "Innovation",
             "Entrepreneurship", "Hackathon", "Workshop", "Seminar", "Conference",
+            "Research", "Coding Competition", "Robotics", "Artificial Intelligence", "Management",
             "Social Service", "Other"
     );
 

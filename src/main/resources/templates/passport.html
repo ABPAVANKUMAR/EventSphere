@@ -1,0 +1,24 @@
+<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head(${student.fullName}+' — Achievement Passport')}"></head><body><nav th:replace="~{fragments :: nav}"></nav><main class="container py-5">
+<div class="theme-banner mb-4">
+<span class="badge bg-light text-dark">Digital Achievement Passport</span>
+<h1 class="fw-bold mt-2 mb-1" th:text="${student.fullName}"></h1>
+<p class="mb-0" th:text="${profile.institution.name}+' · '+${profile.department.name}"></p>
+<p class="mb-0 small" th:if="${profile.institution.university != null}" th:text="${profile.institution.university.name}"></p>
+</div>
+<div class="row g-4">
+<div class="col-md-3"><div class="card stat p-3 h-100"><small>Campus XP</small><h3 th:text="${profile.xp}"></h3></div></div>
+<div class="col-md-3"><div class="card stat p-3 h-100"><small>Confirmed participations</small><h3 th:text="${participationCount}"></h3></div></div>
+<div class="col-md-3"><div class="card stat p-3 h-100"><small>Certificates</small><h3 th:text="${certificates.size()}"></h3></div></div>
+<div class="col-md-3"><div class="card stat p-3 h-100"><small>Academic year</small><h3 th:text="${profile.academicYear!=null?profile.academicYear:'—'}"></h3></div></div>
+</div>
+<div class="row g-4 mt-2">
+<div class="col-lg-6"><div class="card p-4 h-100"><h5 class="fw-bold">Skills &amp; interests</h5>
+<p class="mb-1"><strong>Interests:</strong> <span th:text="${profile.interests!=null?profile.interests:'—'}"></span></p>
+<p class="mb-1"><strong>Technical skills:</strong> <span th:text="${profile.technicalSkills!=null?profile.technicalSkills:'—'}"></span></p>
+<p class="mb-0"><strong>Non-technical skills:</strong> <span th:text="${profile.nonTechnicalSkills!=null?profile.nonTechnicalSkills:'—'}"></span></p></div></div>
+<div class="col-lg-6"><div class="card p-4 h-100"><h5 class="fw-bold">Verified certificates</h5>
+<div th:each="c:${certificates}" class="d-flex justify-content-between align-items-center border-bottom py-2">
+<span><span class="badge badge-category" th:text="${c.type}"></span> <span th:text="${c.event.name}"></span><br/><small class="text-muted" th:text="${c.reference}"></small></span>
+<a class="btn btn-outline-primary btn-sm" th:href="@{'/certificates/verify/'+${c.reference}}" target="_blank" rel="noopener">Verify</a></div>
+<p class="text-muted mb-0" th:if="${#lists.isEmpty(certificates)}">No verified certificates yet.</p></div></div>
+</div></main></body></html>

@@ -8,6 +8,7 @@ import com.eventsphere.service.EventEligibilityService;
 import com.eventsphere.service.EventRecommendationService;
 import com.eventsphere.service.CampusXPService;
 import com.eventsphere.service.CertificateQrService;
+import com.eventsphere.service.EventQrPassService;
 import com.eventsphere.entity.TeamInvitationStatus;
 import com.eventsphere.repository.TeamInvitationRepository;
 import com.eventsphere.repository.AttendanceRepository;
@@ -43,6 +44,7 @@ public class StudentController {
     private final EventRecommendationService recommendations;
     private final CampusXPService campusXP;
     private final CertificateQrService certificateQr;
+    private final EventQrPassService qrPasses;
     public StudentController(UserRepository users, StudentProfileRepository profiles, EventRepository events,
             RegistrationRepository registrations, NotificationRepository notifications, XPTransactionRepository xp,
             MissionRepository missions, MissionCompletionRepository completions, HeroNominationRepository heroes,
@@ -51,7 +53,7 @@ public class StudentController {
             InstitutionRepository institutions, DepartmentRepository departments,             XPService xpService,
             OwnershipService ownership,
             RegistrationService registrationService, EventEligibilityService eligibility,
-            EventRecommendationService recommendations, CampusXPService campusXP, CertificateQrService certificateQr) {
+            EventRecommendationService recommendations, CampusXPService campusXP, CertificateQrService certificateQr, EventQrPassService qrPasses) {
         this.users=users; this.profiles=profiles; this.events=events; this.registrations=registrations;
         this.notifications=notifications; this.xp=xp; this.missions=missions; this.completions=completions;
         this.heroes=heroes; this.certificates=certificates; this.teams=teams; this.teamMembers=teamMembers;
@@ -62,6 +64,7 @@ public class StudentController {
         this.recommendations=recommendations;
         this.campusXP=campusXP;
         this.certificateQr=certificateQr;
+        this.qrPasses=qrPasses;
     }
     private User user(UserDetails d){return users.findByEmail(d.getUsername()).orElseThrow();}
     static java.util.List<EventStatus> publicEventStatuses(){
@@ -77,7 +80,14 @@ public class StudentController {
         return "student-dashboard";
     }
     @GetMapping("/registrations") public String registrations(@AuthenticationPrincipal UserDetails d,Model m){
-        m.addAttribute("registrations",registrations.findByStudent(user(d)));return "registrations";
+        var mine=registrations.findByStudent(user(d));
+        m.addAttribute("registrations",mine);
+        Map<String,String> passes=new HashMap<>();
+        mine.stream()
+            .filter(r -> r.getStatus()==RegistrationStatus.CONFIRMED || r.getStatus()==RegistrationStatus.APPROVED)
+            .forEach(r -> passes.put(r.getReference(), qrPasses.passQrDataUri(r.getReference())));
+        m.addAttribute("qrPasses",passes);
+        return "registrations";
     }
     @GetMapping("/profile") public String profile(@AuthenticationPrincipal UserDetails d,Model m){
         m.addAttribute("profile",profiles.findByUser(user(d)).orElse(null));m.addAttribute("institutions",institutions.findAll());m.addAttribute("departments",departments.findAll());return "student-profile";
@@ -85,7 +95,8 @@ public class StudentController {
     @PostMapping("/profile")
     public String saveProfile(@AuthenticationPrincipal UserDetails d,@RequestParam Long institutionId,@RequestParam Long departmentId,
             @RequestParam Integer academicYear,@RequestParam String interests,@RequestParam String technicalSkills,
-            @RequestParam String nonTechnicalSkills,@RequestParam String preferredCategories,@RequestParam String preferredParticipationType){
+            @RequestParam String nonTechnicalSkills,@RequestParam String preferredCategories,@RequestParam String preferredParticipationType,
+            @RequestParam(defaultValue="false") boolean publicProfile){
         StudentProfile p=profiles.findByUser(user(d)).orElseThrow();
         ownership.requireStudentProfileOwner(user(d),p);
         Institution institution=institutions.findById(institutionId).orElseThrow();
@@ -94,7 +105,7 @@ public class StudentController {
             throw new IllegalArgumentException("Department does not belong to the selected institution");
         p.setInstitution(institution);p.setDepartment(department);
         p.setAcademicYear(academicYear);p.setInterests(interests);p.setTechnicalSkills(technicalSkills);p.setNonTechnicalSkills(nonTechnicalSkills);
-        p.setPreferredCategories(preferredCategories);p.setPreferredParticipationType(preferredParticipationType);profiles.save(p);return "redirect:/student/profile";
+        p.setPreferredCategories(preferredCategories);p.setPreferredParticipationType(preferredParticipationType);p.setPublicProfile(publicProfile);profiles.save(p);return "redirect:/student/profile";
     }
     @GetMapping("/xp") public String xp(@AuthenticationPrincipal UserDetails d,Model m){
         User u=user(d);

@@ -45,7 +45,7 @@ public class DataInitializer implements CommandLineRunner {
         User admin=createUser("admin@eventsphere.edu","Admin User","password",adminRole);
 
         University vt=univ("Visvesvaraya Technological University","VTU","Belagavi","https://vtu.ac.in");
-        University du=univ("Deccan University","DU","Pune","https://du.example");
+        University du=univ("Deccan University","DECCAN","Pune","https://deccan.example");
         Institution tech=institution("National Engineering College","NEC","Engineering College",vt,"Karnataka","Bengaluru");
         Institution arts=institution("River Valley Arts & Science","RVASC","Arts and Science College",du,"Maharashtra","Pune");
         Institution poly=institution("Central Polytechnic Institute","CPI","Polytechnic",vt,"Karnataka","Mysuru");
@@ -129,7 +129,7 @@ Institution bgs=new Institution(); bgs.setName("BGS College of Engineering and T
         User u=new User(); u.setEmail(email); u.setFullName(name); u.setPassword(encoder.encode(password));
         u.getRoles().add(role); return users.save(u);
     }
-    private University univ(String n,String c,String l,String w){ University u=new University(); u.setName(n);u.setCode(c);u.setLocation(l);u.setWebsite(w);u.setVerified(true);return universities.save(u);}
+    private University univ(String n,String c,String l,String w){ return universities.findByCode(c).map(u->{u.setVerified(true);return universities.save(u);}).orElseGet(()->{University u=new University();u.setName(n);u.setCode(c);u.setLocation(l);u.setWebsite(w);u.setVerified(true);return universities.save(u);}); }
     private Institution institution(String n,String c,String t,University u,String s,String city){ Institution i=new Institution();i.setName(n);i.setCode(c);i.setInstitutionType(t);i.setUniversity(u);i.setState(s);i.setCity(city);i.setEmail(c.toLowerCase()+"@example.edu");i.setVerified(true);return institutions.save(i);}
     private Department department(String n,String c,Institution i){ Department d=new Department();d.setName(n);d.setCode(c);d.setInstitution(i);return departments.save(d);}
 }

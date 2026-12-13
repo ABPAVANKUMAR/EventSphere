@@ -73,4 +73,15 @@ class PublicDiscoveryTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("events"));
     }
+
+    @Test
+    void homepageExposesPlatformStatistics() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeExists("institutionCount"))
+                .andExpect(model().attributeExists("universityCount"))
+                .andExpect(model().attributeExists("publicEventCount"))
+                .andExpect(model().attributeExists("registrationCount"))
+                .andExpect(model().attributeExists("categories"));
+    }
 }

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-13 — Ultimate completion pass (cross-college eligibility, Event QR Pass, Achievement Passport)
+
+- `allowExternalCollegeParticipants` (additive): organizer setting in create/edit forms;
+  backend-enforced in `EventEligibilityService` for department/intra-college/university/state
+  scopes; INTER_COLLEGE/NATIONAL/INTERNATIONAL always permit external colleges; explicit
+  eligibility lists still apply. Badges on cards and event detail.
+- New event categories: Research, Coding Competition, Robotics, Artificial Intelligence, Management (+ CSS themes).
+- Event QR Pass: HMAC-signed pass codes (`EVENT_QR_SECRET`, ephemeral fallback), student QR on
+  My Registrations, organizer scan check-in with duplicate detection, XP/audit/notification.
+- Digital Achievement Passport: opt-in public profile (`StudentProfile.publicProfile`, additive);
+  private passports 404; no email/phone exposed.
+- Landing: hero search, real platform counters (animated, reduced-motion aware), category chips,
+  How EventSphere Works. Admin: university verification endpoint + `/admin/audit-log` page.
+- Notifications on certificate issuance and verified attendance.
+- Fixed flaky dev-seeder/catalogue university-code race (`VTU`/`DU`) by making `DataInitializer.univ()` idempotent.
+- Tests: 85 → 98, all passing. See `docs/FEATURE_AUDIT.md`.
+
 ## 2026-12-13 — Premium multi-university experience
 
 - Design system: CSS variables, glass navbar, animated-gradient hero, category-themed
