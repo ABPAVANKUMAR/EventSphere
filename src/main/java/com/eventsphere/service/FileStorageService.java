@@ -52,6 +52,32 @@ public class FileStorageService {
         return store(file, "brochures", allowed, "Brochures must be PDF, JPG, PNG or WebP");
     }
 
+    /** Validates an upload (size, content type, magic bytes) without writing it. Used by event preview. */
+    public void validatePoster(MultipartFile file) throws IOException {
+        validateFile(file, IMAGE_TYPES, "Only JPG, PNG and WebP posters are allowed");
+    }
+
+    public void validateBrochure(MultipartFile file) throws IOException {
+        validateFile(file, Set.of("application/pdf", "image/jpeg", "image/png", "image/webp"),
+                "Brochures must be PDF, JPG, PNG or WebP");
+    }
+
+    private void validateFile(MultipartFile file, Set<String> allowedTypes, String typeMessage) throws IOException {
+        if (file == null || file.isEmpty()) {
+            return;
+        }
+        if (file.getSize() > MAX_FILE_SIZE) {
+            throw new IllegalArgumentException("Uploaded file exceeds the 5 MB limit");
+        }
+        String contentType = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
+        if (!allowedTypes.contains(contentType)) {
+            throw new IllegalArgumentException(typeMessage);
+        }
+        if (!matchesMagicBytes(contentType, file.getBytes())) {
+            throw new IllegalArgumentException("File contents do not match a supported PDF or image format");
+        }
+    }
+
     public record StoredFile(String key, String contentType, long size, String originalFilename) {}
 
     private StoredFile store(MultipartFile file, String category, Set<String> allowedTypes, String typeMessage) throws IOException {

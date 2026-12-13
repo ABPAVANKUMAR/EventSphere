@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Organizer Notifications')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<div class="container-fluid"><div class="row">
+<aside th:replace="~{fragments :: organizerSidebar}"></aside>
+<main class="col-md-10 p-4">
+  <h2 class="fw-bold mb-1">Notifications</h2>
+  <p class="text-muted mb-4">Admin decisions, brochure correction requests, registrations and other updates for your events.</p>
+  <div class="vstack gap-2">
+    <div class="card p-3 d-flex flex-row justify-content-between align-items-center gap-3 flex-wrap" th:each="n:${notifications}">
+      <div>
+        <p class="mb-1" th:text="${n.message}">Notification</p>
+        <small class="text-muted" th:text="${#temporals.format(n.createdAt,'dd MMM yyyy, HH:mm')}">Date</small>
+        <span class="badge bg-primary ms-2" th:if="${!n.readFlag}">Unread</span>
+      </div>
+      <span class="d-flex gap-2">
+        <a class="btn btn-sm btn-outline-primary" th:if="${n.event != null}" th:href="@{'/organizer/events/'+${n.event.id}+'/brochure'}">View event</a>
+        <form th:if="${!n.readFlag}" th:action="@{'/organizer/notifications/'+${n.id}+'/read'}" method="post">
+          <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+          <button class="btn btn-sm btn-outline-secondary">Mark read</button>
+        </form>
+      </span>
+    </div>
+    <div class="empty-state" th:if="${#lists.isEmpty(notifications)}">
+      <h5>No notifications yet</h5>
+      <p class="text-muted mb-0">Admin decisions and correction requests for your events will appear here.</p>
+    </div>
+  </div>
+</main>
+</div></div>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

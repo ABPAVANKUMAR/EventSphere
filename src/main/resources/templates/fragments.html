@@ -61,7 +61,7 @@
   <div class="card-body d-flex flex-column">
     <div class="d-flex gap-2 flex-wrap mb-2">
       <span class="badge badge-level" th:text="${e.level}">Level</span>
-      <span class="badge bg-light text-dark" th:text="${e.online?'Online':'Offline'}">Mode</span>
+      <span class="badge bg-light text-dark" th:text="${e.hybrid ? 'Hybrid' : (e.online ? 'Online' : 'Offline')}">Mode</span>
       <span class="badge bg-info text-dark" th:if="${e.externalCollegeAllowed}">External colleges welcome</span>
     </div>
     <h5><a th:href="@{'/events/'+${e.id}}" th:text="${e.name}">Event</a></h5>
@@ -76,6 +76,24 @@
     <a class="btn btn-outline-primary w-100 mt-auto" th:href="@{'/events/'+${e.id}}">View details</a>
   </div>
 </div>
+
+<aside th:fragment="organizerSidebar" class="col-md-2 sidebar sidebar--organizer p-3">
+  <span class="role-pill role-pill--organizer">Organizer</span>
+  <h5 class="mt-2 mb-3">Organizer Hub</h5>
+  <a th:href="@{/organizer}">Dashboard</a>
+  <a class="btn btn-gradient text-start my-2 w-100" th:href="@{/organizer/events/new}">+ CREATE NEW EVENT</a>
+  <a th:href="@{/organizer/events}">My Events</a>
+  <a th:href="@{/organizer/brochures}">Brochures</a>
+  <a th:href="@{/organizer/notifications}">Notifications</a>
+  <a th:href="@{/organizer/profile}">Profile</a>
+  <div class="side-label">Workflow</div>
+  <a th:href="@{/organizer}">Manage registrations</a>
+  <a th:href="@{/events}">Public discovery preview</a>
+  <form th:action="@{/logout}" method="post" class="mt-4">
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+    <button class="btn btn-outline-light btn-sm w-100" type="submit">Logout</button>
+  </form>
+</aside>
 
 <footer th:fragment="footer" class="site-footer">
   <div class="container">

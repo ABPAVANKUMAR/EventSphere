@@ -76,7 +76,9 @@
                     <dt class="col-5">Date</dt><dd class="col-7" th:text="${#temporals.format(event.eventDate,'dd MMM yyyy')}"></dd>
                     <dt class="col-5">Time</dt><dd class="col-7" th:text="${event.startTime}+' - '+${event.endTime}"></dd>
                     <dt class="col-5">Venue</dt><dd class="col-7" th:text="${event.venue}"></dd>
-                    <dt class="col-5">Mode</dt><dd class="col-7" th:text="${event.online?'Online':'Offline'}"></dd>
+                    <dt class="col-5">Mode</dt><dd class="col-7" th:text="${event.hybrid ? 'Hybrid (online + venue)' : (event.online ? 'Online' : 'Offline')}"></dd>
+                    <dt class="col-5" th:if="${event.endDate != null and event.endDate != event.eventDate}">Ends</dt><dd class="col-7" th:if="${event.endDate != null and event.endDate != event.eventDate}" th:text="${#temporals.format(event.endDate,'dd MMM yyyy')}"></dd>
+                    <dt class="col-5" th:if="${event.contactEmail != null}">Contact</dt><dd class="col-7" th:if="${event.contactEmail != null}" th:text="${event.contactEmail + (event.contactPhone != null ? ' · ' + event.contactPhone : '')}"></dd>
                     <dt class="col-5">Fee</dt><dd class="col-7" th:text="${event.registrationFee==0?'Free':'₹'+event.registrationFee}"></dd>
                     <dt class="col-5">Capacity</dt><dd class="col-7" th:text="${event.capacity==0?'Unlimited':event.capacity}"></dd>
                     <dt class="col-5">Registered</dt><dd class="col-7" th:text="${registeredCount != null ? registeredCount : '—'}"></dd>

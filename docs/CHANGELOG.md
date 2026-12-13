@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-13 — Organizer Create Event completion (prominent CTA, full form, confirmation, My Events, admin modification/postponement)
+
+- Root cause: create route existed but was inconspicuous and incomplete (no end date,
+  registration-open, hybrid mode, contact fields, or preview; no My Events page or
+  organizer Notifications/Profile/Brochures pages; weak validation; duplicate submits possible).
+- Dashboard: prominent **+ CREATE NEW EVENT** CTAs; shared organizer sidebar
+  (Dashboard/Create/My Events/Brochures/Notifications/Profile/Logout).
+- Create/Edit forms: grouped, labelled sections incl. schedule end date, registration
+  opening, offline/online/hybrid mode, contact email/phone; brochure component reused;
+  three real actions — Save as Draft, Preview Event (validated, not persisted),
+  Submit for Admin Approval — with strict server-side validation and submission-token
+  duplicate protection; submit endpoint now guards by status.
+- Confirmation page: exact submitted message, `ES-APP-{id}` reference, submission
+  timestamp (`submittedAt`), status and 4-step progress tracker.
+- New My Events page with brochure/approval status, submission dates and
+  Draft/Pending/Approved/Published/Requires Modification/Postponed/Rejected filters;
+  organizer Brochures, Notifications (mark-read) and Profile pages.
+- Admin: Request modifications (`REQUIRES_MODIFICATION`) and Recommend postponement
+  (`POSTPONED`) decisions with required reasons, notifications and audit; admins cannot
+  review/approve their own events. Additive schema only (`end_date`, `hybrid`,
+  `submitted_at`, `review_note`, `submission_token`).
+- Tests: +`OrganizerCreateEventWorkflowTest` (7) covering the full login → create →
+  draft/preview/submit → confirmation → admin modification/postpone/approve workflow
+  plus ownership/role/self-approval guards.
+
 ## 2026-12-13 — Event Brochure Management System (versioned upload, admin correction, student viewer)
 
 - New `event_brochures` metadata/versioning (original/stored filename, MIME, size,

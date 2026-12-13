@@ -32,9 +32,17 @@ dev accounts locally (see `README.md`), or the production site as a student.
 
 ## 3. Organizer journey (2 min)
 
-1. Apply / sign in as an approved organizer → Organizer Dashboard shows live,
-   pending and “needs attention” counts.
-2. Create an event (try Hackathon + “allow external college participants”), submit → status `PENDING_APPROVAL`.
+1. Apply / sign in as an approved organizer → Organizer Dashboard shows a prominent
+   **+ CREATE NEW EVENT** button (hero and sidebar) plus live/pending/needs-attention counts.
+2. Create Event page: grouped sections (Basic, Schedule with start/end dates and
+   registration window, Location incl. offline/online/hybrid, Level, Eligibility,
+   Additional incl. contact). Try: **Save as Draft** (appears under My Events → Draft),
+   **Preview Event** (renders without saving), then edit and **Submit for Admin Approval**
+   (double-submit safe) → confirmation page with application reference
+   (`ES-APP-{id}`), timestamp and progress tracker.
+3. My Events (`/organizer/events`) tracks every application with filters
+   (Draft/Pending/Approved/Published/Requires Modification/Postponed/Rejected),
+   brochure status and submission date.
 3. Event day: Manage → Attendance → paste/scan a student’s QR code (duplicate-safe, +50 XP).
 4. Issue certificates; students are notified in-app.
 5. Brochure: on the create form’s “EVENT BROCHURE & DOCUMENTS” section attach a PDF
@@ -54,6 +62,8 @@ dev accounts locally (see `README.md`), or the production site as a student.
    (embedded PDF preview). **Request corrected brochure** with a reason → approval
    is blocked; the organizer uploads a corrected version (Organizer → Brochure,
    version history preserved); approve again and the brochure is approved with the event.
+   The same card also offers **Request modifications** (event-level fixes; organizer
+   edits & resubmits) and **Recommend postponement** (organizer updates dates & resubmits).
 6. Also demonstrate: Organizer applications review, Institution/University
    verification (verified badge + audit log entry at `/admin/audit-log`).
 

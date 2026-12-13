@@ -35,6 +35,10 @@ public class AdminController {
         this.brochureService=brochureService; this.notifications=notifications;
     }
     private User user(UserDetails details){return users.findByEmail(details.getUsername()).orElseThrow();}
+    private void requireNotOwnEvent(User actor, Event e){
+        if (e.getOrganizer() != null && e.getOrganizer().getId().equals(actor.getId()))
+            throw new org.springframework.security.access.AccessDeniedException("Organizers cannot review or approve their own events");
+    }
     @GetMapping public String dashboard(Model m){
         m.addAttribute("users",users.findAll());m.addAttribute("institutions",institutions.findAll());m.addAttribute("universities",universities.findAll());
         m.addAttribute("departments",departments.findAll());m.addAttribute("events",events.findAll());m.addAttribute("registrations",registrations.findAll());
@@ -59,6 +63,12 @@ public class AdminController {
         java.util.Map<Long,EventBrochure> brochureByEvent=new java.util.HashMap<>();
         pending.forEach(e -> brochureService.latestBrochure(e).ifPresent(b -> brochureByEvent.put(e.getId(), b)));
         m.addAttribute("brochureByEvent",brochureByEvent);
+        var modifications=events.findByStatus(EventStatus.REQUIRES_MODIFICATION);
+        var postponed=events.findByStatus(EventStatus.POSTPONED);
+        m.addAttribute("modificationEvents",modifications);
+        m.addAttribute("modificationCount",modifications.size());
+        m.addAttribute("postponedEvents",postponed);
+        m.addAttribute("postponedCount",postponed.size());
         return "admin-event-approvals";
     }
     @PostMapping("/events/{id}/approve") @Transactional
@@ -67,6 +77,7 @@ public class AdminController {
         Event e=events.findByIdForUpdate(id).orElseThrow();
         if(e.getStatus()!=EventStatus.PENDING_APPROVAL)
             throw new IllegalArgumentException("Only pending events can be approved.");
+        requireNotOwnEvent(user(details), e);
         var latestBrochure = brochureService.latestBrochure(e);
         if (latestBrochure.isPresent() && latestBrochure.get().getStatus()==BrochureStatus.CORRECTION_REQUESTED)
             throw new IllegalArgumentException("A corrected brochure is still awaited from the organizer. Approve only after the organizer uploads a new version.");
@@ -88,6 +99,7 @@ public class AdminController {
         Event e=events.findByIdForUpdate(id).orElseThrow();
         if(e.getStatus()!=EventStatus.PENDING_APPROVAL)
             throw new IllegalArgumentException("Only pending events can be rejected.");
+        requireNotOwnEvent(user(details), e);
         e.setStatus(EventStatus.REJECTED);e.setRejectionReason(reason.trim());events.save(e);
         auditLogs.record(user(details),"ADMIN_EVENT_REJECTED","EVENT",e.getId(),e.getName());
         flash.addFlashAttribute("success","Event rejected: "+e.getName());
@@ -100,6 +112,7 @@ public class AdminController {
         Event e=events.findByIdForUpdate(id).orElseThrow();
         if(e.getStatus()!=EventStatus.PENDING_APPROVAL)
             throw new IllegalArgumentException("Brochure corrections can only be requested for events awaiting approval.");
+        requireNotOwnEvent(user(details), e);
         User actor=user(details);
         EventBrochure brochure=brochureService.requestCorrection(e, actor.getEmail(), reason);
         auditLogs.record(actor,"ADMIN_BROCHURE_CORRECTION_REQUESTED","EVENT_BROCHURE",brochure.getId(),
@@ -110,6 +123,48 @@ public class AdminController {
                 +" Open Organizer → Brochure for this event to upload a corrected version.");
         notifications.save(n);
         flash.addFlashAttribute("success","Corrected brochure requested from the organizer for: "+e.getName());
+        return "redirect:/admin/events/approvals";
+    }
+    @PostMapping("/events/{id}/request-modifications") @Transactional
+    public String requestModifications(@AuthenticationPrincipal UserDetails details,@PathVariable Long id,
+            @RequestParam String reason, org.springframework.web.servlet.mvc.support.RedirectAttributes flash){
+        if(reason==null || reason.isBlank()) throw new IllegalArgumentException("Modification instructions are required.");
+        Event e=events.findByIdForUpdate(id).orElseThrow();
+        if(e.getStatus()!=EventStatus.PENDING_APPROVAL)
+            throw new IllegalArgumentException("Modifications can only be requested for events awaiting approval.");
+        requireNotOwnEvent(user(details), e);
+        User actor=user(details);
+        e.setStatus(EventStatus.REQUIRES_MODIFICATION);
+        e.setReviewNote(reason.trim());
+        events.save(e);
+        auditLogs.record(actor,"ADMIN_EVENT_MODIFICATION_REQUESTED","EVENT",e.getId(),e.getName()+"; note="+reason.trim());
+        Notification n=new Notification();
+        n.setRecipient(e.getOrganizer()); n.setEvent(e);
+        n.setMessage("Admin requested modifications to \""+e.getName()+"\": "+reason.trim()
+                +" Please edit the event (My Events → Edit) and resubmit for approval.");
+        notifications.save(n);
+        flash.addFlashAttribute("success","Modifications requested from the organizer for: "+e.getName());
+        return "redirect:/admin/events/approvals";
+    }
+    @PostMapping("/events/{id}/postpone") @Transactional
+    public String postponeEvent(@AuthenticationPrincipal UserDetails details,@PathVariable Long id,
+            @RequestParam String reason, org.springframework.web.servlet.mvc.support.RedirectAttributes flash){
+        if(reason==null || reason.isBlank()) throw new IllegalArgumentException("A postponement reason is required.");
+        Event e=events.findByIdForUpdate(id).orElseThrow();
+        if(e.getStatus()!=EventStatus.PENDING_APPROVAL)
+            throw new IllegalArgumentException("Postponement can only be recommended for events awaiting approval.");
+        requireNotOwnEvent(user(details), e);
+        User actor=user(details);
+        e.setStatus(EventStatus.POSTPONED);
+        e.setReviewNote(reason.trim());
+        events.save(e);
+        auditLogs.record(actor,"ADMIN_EVENT_POSTPONED_RECOMMENDED","EVENT",e.getId(),e.getName()+"; note="+reason.trim());
+        Notification n=new Notification();
+        n.setRecipient(e.getOrganizer()); n.setEvent(e);
+        n.setMessage("Admin recommended postponing \""+e.getName()+"\": "+reason.trim()
+                +" Update the event dates when ready (My Events → Edit) and resubmit for approval.");
+        notifications.save(n);
+        flash.addFlashAttribute("success","Postponement recommended for: "+e.getName());
         return "redirect:/admin/events/approvals";
     }
     @PostMapping("/users/{id}/toggle") public String toggleUser(@AuthenticationPrincipal UserDetails details,@PathVariable Long id){

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('My Events')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<div class="container-fluid"><div class="row">
+<aside th:replace="~{fragments :: organizerSidebar}"></aside>
+<main class="col-md-10 p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h2 class="fw-bold mb-1">My Events</h2>
+      <p class="text-muted mb-0">Every event you have created, its brochure and approval status, and the actions available now.</p>
+    </div>
+    <a class="btn btn-gradient btn-lg" th:href="@{/organizer/events/new}">+ CREATE NEW EVENT</a>
+  </div>
+
+  <nav class="d-flex gap-2 flex-wrap mb-4" aria-label="Filter my events">
+    <a class="btn btn-sm" th:classappend="${selectedFilter=='all'} ? 'btn-primary' : 'btn-outline-primary'" th:href="@{/organizer/events}">All <span class="badge bg-light text-dark" th:text="${filterCounts['all']}">0</span></a>
+    <a class="btn btn-sm" th:classappend="${selectedFilter=='draft'} ? 'btn-primary' : 'btn-outline-primary'" th:href="@{/organizer/events(filter='draft')}">Draft <span class="badge bg-light text-dark" th:text="${filterCounts['draft']}">0</span></a>
+    <a class="btn btn-sm" th:classappend="${selectedFilter=='pending'} ? 'btn-primary' : 'btn-outline-primary'" th:href="@{/organizer/events(filter='pending')}">Pending Approval <span class="badge bg-light text-dark" th:text="${filterCounts['pending']}">0</span></a>
+    <a class="btn btn-sm" th:classappend="${selectedFilter=='approved'} ? 'btn-primary' : 'btn-outline-primary'" th:href="@{/organizer/events(filter='approved')}">Approved <span class="badge bg-light text-dark" th:text="${filterCounts['approved']}">0</span></a>
+    <a class="btn btn-sm" th:classappend="${selectedFilter=='published'} ? 'btn-primary' : 'btn-outline-primary'" th:href="@{/organizer/events(filter='published')}">Published <span class="badge bg-light text-dark" th:text="${filterCounts['published']}">0</span></a>
+    <a class="btn btn-sm" th:classappend="${selectedFilter=='modification'} ? 'btn-primary' : 'btn-outline-primary'" th:href="@{/organizer/events(filter='modification')}">Requires Modification <span class="badge bg-light text-dark" th:text="${filterCounts['modification']}">0</span></a>
+    <a class="btn btn-sm" th:classappend="${selectedFilter=='postponed'} ? 'btn-primary' : 'btn-outline-primary'" th:href="@{/organizer/events(filter='postponed')}">Postponed <span class="badge bg-light text-dark" th:text="${filterCounts['postponed']}">0</span></a>
+    <a class="btn btn-sm" th:classappend="${selectedFilter=='rejected'} ? 'btn-primary' : 'btn-outline-primary'" th:href="@{/organizer/events(filter='rejected')}">Rejected <span class="badge bg-light text-dark" th:text="${filterCounts['rejected']}">0</span></a>
+  </nav>
+
+  <div class="row g-4">
+    <div class="col-md-6 col-xl-4" th:each="e:${events}" data-reveal>
+      <div class="card event-card h-100">
+        <div class="poster-placeholder" th:if="${e.posterUrl != null}" style="height:150px">
+          <img class="w-100 h-100" style="object-fit:cover" th:src="${e.posterUrl.startsWith('http') ? e.posterUrl : '/files/' + e.posterUrl}" alt="Event poster"/>
+        </div>
+        <div class="poster-placeholder" th:if="${e.posterUrl == null}" th:attr="data-category=${e.category.name}" aria-hidden="true">
+          <span class="poster-mono" th:text="${e.name.substring(0,1)}">E</span>
+        </div>
+        <div class="p-3 d-flex flex-column h-100">
+          <div class="d-flex gap-2 flex-wrap mb-2">
+            <span class="badge badge-category" th:text="${e.category.name}">Category</span>
+            <span class="badge status-badge" th:attr="data-status=${e.status.name()}" th:text="${e.status}">Status</span>
+          </div>
+          <h5 class="mb-1" th:text="${e.name}">Event</h5>
+          <p class="small text-muted mb-1" th:text="${#temporals.format(e.eventDate,'dd MMM yyyy')}+' · '+${e.venue}">Date · Venue</p>
+          <p class="small mb-1">Submitted:
+            <span th:if="${e.submittedAt != null}" th:text="${#temporals.format(e.submittedAt,'dd MMM yyyy, HH:mm')}">Date</span>
+            <span th:if="${e.submittedAt == null}" th:text="${'Not submitted · created '+#temporals.format(e.createdAt,'dd MMM yyyy')}">Not submitted</span>
+          </p>
+          <p class="small mb-1">Brochure:
+            <span th:if="${brochureByEvent != null and brochureByEvent[e.id] != null}">
+              <span th:text="${brochureByEvent[e.id].originalFilename}">file.pdf</span> (v<span th:text="${brochureByEvent[e.id].versionNumber}">1</span>)
+              <span class="badge status-badge" th:attr="data-status=${brochureByEvent[e.id].status.name()}" th:text="${brochureByEvent[e.id].status}">PENDING</span>
+            </span>
+            <span class="text-muted" th:if="${brochureByEvent == null or brochureByEvent[e.id] == null}">No brochure uploaded</span>
+          </p>
+          <p class="small text-danger mb-1" th:if="${e.rejectionReason != null}" th:text="${'Rejected: '+e.rejectionReason}">Reason</p>
+          <p class="small text-warning mb-1" th:if="${e.reviewNote != null}" th:text="${'Admin note: '+e.reviewNote}">Admin note</p>
+          <div class="d-flex gap-2 flex-wrap mt-auto pt-2">
+            <a class="btn btn-sm btn-outline-primary" th:href="@{'/organizer/events/'+${e.id}+'/brochure'}">Brochure</a>
+            <a class="btn btn-sm btn-outline-warning" th:if="${e.status.name()=='DRAFT' or e.status.name()=='REJECTED' or e.status.name()=='REQUIRES_MODIFICATION' or e.status.name()=='POSTPONED'}" th:href="@{'/organizer/events/'+${e.id}+'/edit'}">Edit</a>
+            <form class="d-inline" th:if="${e.status.name()=='DRAFT' or e.status.name()=='REJECTED' or e.status.name()=='REQUIRES_MODIFICATION' or e.status.name()=='POSTPONED'}" th:action="@{'/organizer/events/'+${e.id}+'/submit'}" method="post" data-confirm="Submit this event for admin approval?">
+              <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+              <button class="btn btn-sm btn-primary">Submit for approval</button>
+            </form>
+            <a class="btn btn-sm btn-outline-secondary" th:href="@{'/organizer/events/'+${e.id}+'/success'}" th:if="${e.submittedAt != null}">Track approval</a>
+            <a class="btn btn-sm btn-outline-primary" th:href="@{'/organizer/events/'+${e.id}+'/registrations'}" th:if="${e.status.name()=='APPROVED' or e.status.name()=='PUBLISHED' or e.status.name()=='REGISTRATION_OPEN' or e.status.name()=='REGISTRATION_CLOSED'}">Manage</a>
+            <a class="btn btn-sm btn-outline-dark" th:href="@{'/events/'+${e.id}}" th:if="${e.status.name()=='APPROVED' or e.status.name()=='PUBLISHED' or e.status.name()=='REGISTRATION_OPEN' or e.status.name()=='REGISTRATION_CLOSED'}" target="_blank" rel="noopener">Public page</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="empty-state mt-2" th:if="${#lists.isEmpty(events)}">
+    <h5>No events in this view</h5>
+    <p class="text-muted mb-3">Create your first event or choose a different filter.</p>
+    <a class="btn btn-gradient" th:href="@{/organizer/events/new}">+ CREATE NEW EVENT</a>
+  </div>
+</main>
+</div></div>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

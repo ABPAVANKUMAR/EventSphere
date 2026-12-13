@@ -4,20 +4,14 @@
 <body>
 <nav th:replace="~{fragments :: nav}"></nav>
 <div class="container-fluid"><div class="row">
-<aside class="col-md-2 sidebar sidebar--organizer p-3">
-  <span class="role-pill role-pill--organizer">Organizer</span>
-  <h5 class="mt-2 mb-4">Organizer Hub</h5>
-  <a th:href="@{/organizer}">Dashboard</a>
-  <a th:href="@{/organizer/events/new}">Create event</a>
-  <div class="side-label">Workflow</div>
-  <a th:href="@{/organizer}">My events &amp; lifecycle</a>
-  <a th:href="@{/events}">Public discovery preview</a>
-</aside>
+<aside th:replace="~{fragments :: organizerSidebar}"></aside>
 <main class="col-md-10 p-4">
   <section class="dashboard-hero dashboard-hero--organizer mb-4">
     <p class="mb-1 fw-bold text-uppercase small" style="letter-spacing:.12em">Organizer workspace</p>
     <h2 class="fw-bold mb-1">Organizer dashboard</h2>
     <p class="mb-0">Draft, submit, publish and run your events — manage registrations, QR check-in, attendance and certificates from one place.</p>
+    <a class="btn btn-light btn-lg fw-bold mt-3" th:href="@{/organizer/events/new}">+ CREATE NEW EVENT</a>
+    <a class="btn btn-outline-light btn-lg mt-3 ms-2" th:href="@{/organizer/events}">My Events</a>
   </section>
 
   <div class="row g-3 mb-4">
@@ -29,7 +23,7 @@
 
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h4 class="mb-0">My events</h4>
-    <a class="btn btn-gradient" th:href="@{/organizer/events/new}">Create event</a>
+    <a class="btn btn-gradient" th:href="@{/organizer/events/new}">+ CREATE NEW EVENT</a>
   </div>
   <p class="small text-muted">Lifecycle: Draft &#8594; Pending approval &#8594; Approved &#8594; Published &#8594; Registration open/closed &#8594; Completed. Rejected events show the admin reason inline — fix and resubmit via Edit.</p>
 
@@ -39,14 +33,16 @@
       <tbody>
       <tr th:each="e:${events}">
         <td><strong th:text="${e.name}">Event</strong><br/><small class="text-muted" th:text="${e.category.name}+' · '+${#temporals.format(e.eventDate,'dd MMM yyyy')}">Category · Date</small>
-          <small class="d-block text-danger" th:if="${e.status.name()=='REJECTED' and e.rejectionReason != null}" th:text="${'Rejected: '+e.rejectionReason}">Rejected reason</small></td>
+          <small class="d-block text-danger" th:if="${e.status.name()=='REJECTED' and e.rejectionReason != null}" th:text="${'Rejected: '+e.rejectionReason}">Rejected reason</small>
+          <small class="d-block text-warning" th:if="${e.reviewNote != null}" th:text="${e.status.name()=='POSTPONED' ? 'Postponed: '+e.reviewNote : 'Admin note: '+e.reviewNote}">Admin note</small></td>
         <td th:text="${e.level}">Level</td>
         <td><span class="badge status-badge" th:attr="data-status=${e.status.name()}" th:text="${e.status}">Status</span></td>
         <td><div class="d-flex gap-2 flex-wrap">
           <a class="btn btn-sm btn-outline-primary" th:href="@{'/organizer/events/'+${e.id}+'/registrations'}">Manage</a>
           <a class="btn btn-sm btn-outline-secondary position-relative" th:href="@{'/organizer/events/'+${e.id}+'/brochure'}">Brochure<span class="badge bg-danger ms-1" th:if="${brochureStatusByEvent != null and brochureStatusByEvent[e.id] == 'CORRECTION_REQUESTED'}">Correction requested</span></a>
           <a class="btn btn-sm btn-outline-secondary" th:href="@{'/organizer/events/'+${e.id}+'/analytics'}">CrowdPulse</a>
-          <a class="btn btn-sm btn-outline-warning" th:if="${e.status.name()=='DRAFT' or e.status.name()=='REJECTED'}" th:href="@{'/organizer/events/'+${e.id}+'/edit'}">Edit</a>
+          <a class="btn btn-sm btn-outline-warning" th:if="${e.status.name()=='DRAFT' or e.status.name()=='REJECTED' or e.status.name()=='REQUIRES_MODIFICATION' or e.status.name()=='POSTPONED'}" th:href="@{'/organizer/events/'+${e.id}+'/edit'}">Edit</a>
+          <form class="d-inline" th:if="${e.status.name()=='DRAFT' or e.status.name()=='REJECTED' or e.status.name()=='REQUIRES_MODIFICATION' or e.status.name()=='POSTPONED'}" th:action="@{'/organizer/events/'+${e.id}+'/submit'}" method="post" data-confirm="Submit this event for admin approval?"><button class="btn btn-sm btn-primary">Submit for approval</button></form>
           <form class="d-inline" th:if="${e.status.name()=='APPROVED'}" th:action="@{'/organizer/events/'+${e.id}+'/publish'}" method="post"><button class="btn btn-sm btn-success">Publish</button></form>
           <form class="d-inline" th:if="${e.status.name()=='APPROVED' or e.status.name()=='PUBLISHED'}" th:action="@{'/organizer/events/'+${e.id}+'/open-registration'}" method="post"><button class="btn btn-sm btn-success">Open registration</button></form>
           <form class="d-inline" th:if="${e.status.name()=='REGISTRATION_OPEN'}" th:action="@{'/organizer/events/'+${e.id}+'/close-registration'}" method="post" data-confirm="Close registration for this event? Students will no longer be able to register."><button class="btn btn-sm btn-outline-danger">Close registration</button></form>

@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.*;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -75,7 +76,10 @@ public class OrganizerController {
     }
     @GetMapping("/events/new") public String newEvent(@AuthenticationPrincipal UserDetails d,Model m){
         OrganizerProfile profile=ownership.requireApprovedOrganizer(user(d));
-        prepareEventForm(m,profile.getInstitution());return "event-form";
+        prepareEventForm(m,profile.getInstitution());
+        // Idempotency token: a double-submit/retry with the same token returns the already-created event.
+        m.addAttribute("submissionToken", java.util.UUID.randomUUID().toString());
+        return "event-form";
     }
     @PostMapping("/events")
     public String createEvent(@AuthenticationPrincipal UserDetails d,Model model,@RequestParam String name,@RequestParam String shortDescription,
@@ -87,23 +91,43 @@ public class OrganizerController {
             @RequestParam(required=false) java.util.Set<Integer> eligibleAcademicYears,
             @RequestParam(required=false) java.util.Set<String> eligibleCourses,
             @RequestParam int maxTeamSize,@RequestParam int capacity,@RequestParam LocalDateTime registrationClose,@RequestParam LocalDate eventDate,
+            @RequestParam(required=false) LocalDate endDate,@RequestParam(required=false) LocalDateTime registrationOpen,
             @RequestParam LocalTime startTime,@RequestParam LocalTime endTime,@RequestParam String venue,@RequestParam String city,
-            @RequestParam String state,@RequestParam String country,@RequestParam boolean online,@RequestParam(defaultValue="false") boolean allowExternalCollegeParticipants,@RequestParam(required=false) String meetingLink,
-            @RequestParam double registrationFee,@RequestParam String rules,@RequestParam(required=false) String action,
+            @RequestParam String state,@RequestParam String country,@RequestParam(defaultValue="false") boolean online,@RequestParam(required=false) String mode,@RequestParam(defaultValue="false") boolean allowExternalCollegeParticipants,@RequestParam(required=false) String meetingLink,
+            @RequestParam double registrationFee,@RequestParam String rules,@RequestParam(required=false) String contactEmail,@RequestParam(required=false) String contactPhone,@RequestParam(required=false) String submissionToken,@RequestParam(required=false) String action,
             @RequestParam(required=false) MultipartFile poster,@RequestParam(required=false) MultipartFile brochure) throws IOException {
         User organizer=user(d);
         OrganizerProfile profile=ownership.requireApprovedOrganizer(organizer);
         Institution ownedInstitution=profile.getInstitution();
         if(ownedInstitution==null) throw new org.springframework.security.access.AccessDeniedException("Organizer institution is not assigned");
+        // Duplicate-submit guard: same form token already created an event -> return it instead of creating a copy.
+        if (submissionToken != null && !submissionToken.isBlank()) {
+            var existing = events.findBySubmissionToken(submissionToken.trim());
+            if (existing.isPresent()) {
+                Event dup = existing.get();
+                if (!dup.getOrganizer().getId().equals(organizer.getId()))
+                    throw new org.springframework.security.access.AccessDeniedException("Submission token belongs to another organizer");
+                return dup.getStatus() == EventStatus.DRAFT
+                        ? "redirect:/organizer"
+                        : "redirect:/organizer/events/" + dup.getId() + "/success";
+            }
+        }
+        Mode resolvedMode = resolveMode(mode, online);
+        boolean strict = !"draft".equals(action);
+        String validationError = validateEventInputs(strict, name, shortDescription, level, departmentId, minTeamSize, maxTeamSize,
+                capacity, registrationFee, eventDate, endDate, startTime, endTime, registrationOpen, registrationClose,
+                venue, resolvedMode, meetingLink, contactEmail);
+        if (validationError != null) {
+            prepareEventForm(model,ownedInstitution);
+            model.addAttribute("error", validationError);
+            model.addAttribute("submissionToken", submissionToken);
+            return "event-form";
+        }
         EventCategory category = categoryId == null ? null : categories.findById(categoryId).orElse(null);
         if (category == null) {
             prepareEventForm(model,ownedInstitution);
             model.addAttribute("error", "Select a valid event category.");
-            return "event-form";
-        }
-        if (level == EventLevel.DEPARTMENT && departmentId == null) {
-            prepareEventForm(model,ownedInstitution);
-            model.addAttribute("error", "Select the organizing department for a department-level event.");
+            model.addAttribute("submissionToken", submissionToken);
             return "event-form";
         }
         Event e=new Event();e.setName(name);e.setShortDescription(shortDescription);e.setFullDescription(fullDescription);
@@ -143,9 +167,26 @@ public class OrganizerController {
                     .forEach(e.getEligibleCourses()::add);
         }
         e.setOrganizer(organizer);e.setParticipationType(participationType);e.setMinTeamSize(minTeamSize);e.setMaxTeamSize(maxTeamSize);e.setCapacity(capacity);
-        e.setRegistrationOpen(LocalDateTime.now());e.setRegistrationClose(registrationClose);e.setEventDate(eventDate);e.setStartTime(startTime);e.setEndTime(endTime);
-        e.setVenue(venue);e.setCity(city);e.setState(state);e.setCountry(country);e.setOnline(online);e.setAllowExternalCollegeParticipants(allowExternalCollegeParticipants);e.setMeetingLink(meetingLink);
-        e.setRegistrationFee(registrationFee);e.setRules(rules);e.setStatus("submit".equals(action)?EventStatus.PENDING_APPROVAL:EventStatus.DRAFT);
+        e.setRegistrationOpen(registrationOpen != null ? registrationOpen : LocalDateTime.now());e.setRegistrationClose(registrationClose);e.setEventDate(eventDate);e.setEndDate(endDate);e.setStartTime(startTime);e.setEndTime(endTime);
+        e.setVenue(venue);e.setCity(city);e.setState(state);e.setCountry(country);e.setOnline(resolvedMode.online());e.setHybrid(resolvedMode.hybrid());e.setAllowExternalCollegeParticipants(allowExternalCollegeParticipants);e.setMeetingLink(meetingLink);
+        e.setRegistrationFee(registrationFee);e.setRules(rules);e.setContactEmail(contactEmail);e.setContactPhone(contactPhone);
+        e.setStatus("submit".equals(action)?EventStatus.PENDING_APPROVAL:EventStatus.DRAFT);
+        if ("submit".equals(action)) e.setSubmittedAt(java.time.Instant.now());
+        if (submissionToken != null && !submissionToken.isBlank()) e.setSubmissionToken(submissionToken.trim());
+
+        // Preview: validate files and render without persisting the event or storing files.
+        if ("preview".equals(action)) {
+            fileStorage.validatePoster(poster);
+            fileStorage.validateBrochure(brochure);
+            model.addAttribute("previewEvent", e);
+            model.addAttribute("posterDataUri", posterDataUri(poster));
+            model.addAttribute("previewBrochureName", brochure == null || brochure.isEmpty() ? null : brochure.getOriginalFilename());
+            model.addAttribute("previewBrochureSizeKb", brochure == null || brochure.isEmpty() ? null : fileStorageSizeKb(brochure));
+            model.addAttribute("previewReturnUrl", "/organizer/events/new");
+            model.addAttribute("previewReturnLabel", "Back to Create Event form");
+            return "organizer-event-preview";
+        }
+
         e.setPosterUrl(fileStorage.storePoster(poster));
         FileStorageService.StoredFile storedBrochure=fileStorage.storeBrochureFile(brochure);
         Event savedEvent = events.save(e);
@@ -157,6 +198,8 @@ public class OrganizerController {
         }
 
         if ("submit".equals(action)) {
+            auditLogs.record(organizer,"ORGANIZER_EVENT_SUBMITTED","EVENT",savedEvent.getId(),
+                    savedEvent.getName()+" ("+savedEvent.getApplicationReference()+")");
             return "redirect:/organizer/events/" + savedEvent.getId() + "/success";
         }
         return "redirect:/organizer";
@@ -173,6 +216,83 @@ public class OrganizerController {
         model.addAttribute("event", event);
         return "event-submission-success";
     }
+    private record Mode(boolean online, boolean hybrid) {}
+
+    private Mode resolveMode(String mode, boolean online) {
+        if (mode == null || mode.isBlank()) return new Mode(online, false);
+        return switch (mode.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "hybrid" -> new Mode(true, true);
+            case "online" -> new Mode(true, false);
+            default -> new Mode(false, false);
+        };
+    }
+
+    private static boolean isBlank(String s) { return s == null || s.isBlank(); }
+
+    /** Server-side validation. Strict mode (submit/preview) enforces all required information; drafts only sanity checks. */
+    private String validateEventInputs(boolean strict, String name, String shortDescription, EventLevel level, Long departmentId,
+            int minTeamSize, int maxTeamSize, int capacity, double registrationFee, LocalDate eventDate, LocalDate endDate,
+            LocalTime startTime, LocalTime endTime, LocalDateTime registrationOpen, LocalDateTime registrationClose,
+            String venue, Mode mode, String meetingLink, String contactEmail) {
+        LocalDate effectiveEnd = endDate != null ? endDate : eventDate;
+        if (isBlank(name) || name.trim().length() < 3 || name.trim().length() > 120)
+            return "Event title is required (3–120 characters).";
+        if (strict && isBlank(shortDescription)) return "Short description is required.";
+        if (shortDescription != null && shortDescription.length() > 1000)
+            return "Short description must be at most 1000 characters.";
+        if (level == EventLevel.DEPARTMENT && departmentId == null)
+            return "Select the organizing department for a department-level event.";
+        if (minTeamSize < 1) return "Minimum team size must be at least 1.";
+        if (maxTeamSize < minTeamSize) return "Maximum team size must be at least the minimum team size.";
+        if (capacity < 0) return "Capacity cannot be negative (0 means unlimited).";
+        if (Double.isNaN(registrationFee) || registrationFee < 0) return "Registration fee cannot be negative.";
+        if (effectiveEnd != null && eventDate != null && effectiveEnd.isBefore(eventDate))
+            return "Event end date cannot be before the start date.";
+        if (eventDate != null && effectiveEnd != null && effectiveEnd.equals(eventDate)
+                && startTime != null && endTime != null && !endTime.isAfter(startTime))
+            return "For a single-day event, end time must be after start time.";
+        if (registrationOpen != null && registrationClose != null && !registrationOpen.isBefore(registrationClose))
+            return "Registration opening must be before the registration deadline.";
+        if (registrationClose != null && effectiveEnd != null && registrationClose.toLocalDate().isAfter(effectiveEnd))
+            return "Registration deadline cannot be after the event end date.";
+        if (strict) {
+            if ((!mode.online() || mode.hybrid()) && isBlank(venue))
+                return "Venue is required for offline and hybrid events.";
+            if (mode.online() && isBlank(meetingLink))
+                return "Meeting link is required for online and hybrid events.";
+            if (!isBlank(contactEmail) && !contactEmail.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))
+                return "Contact email is not a valid email address.";
+        }
+        return null;
+    }
+
+    private String validateStoredEvent(Event e) {
+        Mode mode = new Mode(e.isOnline(), e.isHybrid());
+        return validateEventInputs(true, e.getName(), e.getShortDescription(), e.getLevel(),
+                e.getOrganizingDepartment() != null ? e.getOrganizingDepartment().getId() : null,
+                e.getMinTeamSize(), e.getMaxTeamSize(), e.getCapacity(), e.getRegistrationFee(),
+                e.getEventDate(), e.getEndDate(), e.getStartTime(), e.getEndTime(),
+                e.getRegistrationOpen(), e.getRegistrationClose(), e.getVenue(), mode, e.getMeetingLink(), e.getContactEmail());
+    }
+
+    private String posterDataUri(MultipartFile poster) throws IOException {
+        if (poster == null || poster.isEmpty()) return null;
+        String type = poster.getContentType() == null ? "image/png" : poster.getContentType();
+        return "data:" + type + ";base64," + java.util.Base64.getEncoder().encodeToString(poster.getBytes());
+    }
+
+    private long fileStorageSizeKb(MultipartFile file) {
+        return Math.max(1, file.getSize() / 1024);
+    }
+
+    private boolean isEditableStatus(EventStatus status) {
+        return status == EventStatus.DRAFT || status == EventStatus.REJECTED
+                || status == EventStatus.REQUIRES_MODIFICATION || status == EventStatus.POSTPONED;
+    }
+
+    private boolean isSubmittableStatus(EventStatus status) {
+        return isEditableStatus(status);
+    }
     private void prepareEventForm(Model model,Institution ownedInstitution){
         model.addAttribute("institutions",institutions.findAll());model.addAttribute("departments",departments.findAll());
         model.addAttribute("organizingDepartments",departments.findAll().stream()
@@ -185,9 +305,109 @@ public class OrganizerController {
     public String submit(@AuthenticationPrincipal UserDetails d,@PathVariable Long id){
         Event e=events.findById(id).orElseThrow();
         ownership.requireEventOwner(user(d),e);
+        if (!isSubmittableStatus(e.getStatus()))
+            throw new IllegalArgumentException("This event cannot be submitted from its current status ("+e.getStatus()+"). It may already be submitted or approved.");
+        String validationError = validateStoredEvent(e);
+        if (validationError != null) throw new IllegalArgumentException(validationError);
         e.setStatus(EventStatus.PENDING_APPROVAL);
+        e.setSubmittedAt(java.time.Instant.now());
+        e.setReviewNote(null);
+        e.setRejectionReason(null);
         Event savedEvent = events.save(e);
+        auditLogs.record(user(d),"ORGANIZER_EVENT_SUBMITTED","EVENT",savedEvent.getId(),
+                savedEvent.getName()+" ("+savedEvent.getApplicationReference()+")");
         return "redirect:/organizer/events/" + savedEvent.getId() + "/success";
+    }
+
+    @GetMapping("/events") public String myEvents(@AuthenticationPrincipal UserDetails d,
+            @RequestParam(required=false) String filter, Model m){
+        OrganizerProfile profile=ownership.requireApprovedOrganizer(user(d));
+        List<Event> all=events.findByOrganizer(user(d)).stream()
+                .sorted(java.util.Comparator.comparing(Event::getCreatedAt, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())).reversed())
+                .toList();
+        Map<Long,String> brochureStatusByEvent=new HashMap<>();
+        Map<Long,EventBrochure> brochureByEvent=new HashMap<>();
+        all.forEach(e -> brochureService.latestBrochure(e).ifPresent(b -> {
+            brochureStatusByEvent.put(e.getId(), b.getStatus().name());
+            brochureByEvent.put(e.getId(), b);
+        }));
+        String selected = filter == null || filter.isBlank() ? "all" : filter.trim().toLowerCase(java.util.Locale.ROOT);
+        java.util.function.Predicate<Event> matches = e -> switch (selected) {
+            case "draft" -> e.getStatus() == EventStatus.DRAFT;
+            case "pending" -> e.getStatus() == EventStatus.PENDING_APPROVAL
+                    && !"CORRECTION_REQUESTED".equals(brochureStatusByEvent.get(e.getId()));
+            case "approved" -> e.getStatus() == EventStatus.APPROVED;
+            case "published" -> e.getStatus() == EventStatus.PUBLISHED
+                    || e.getStatus() == EventStatus.REGISTRATION_OPEN || e.getStatus() == EventStatus.REGISTRATION_CLOSED;
+            case "modification" -> e.getStatus() == EventStatus.REQUIRES_MODIFICATION
+                    || (e.getStatus() == EventStatus.PENDING_APPROVAL && "CORRECTION_REQUESTED".equals(brochureStatusByEvent.get(e.getId())));
+            case "postponed" -> e.getStatus() == EventStatus.POSTPONED;
+            case "rejected" -> e.getStatus() == EventStatus.REJECTED;
+            default -> true;
+        };
+        Map<String,Long> counts=new HashMap<>();
+        for (String key : java.util.List.of("all","draft","pending","approved","published","modification","postponed","rejected")) {
+            counts.put(key, all.stream().filter(ev -> {
+                String s = key;
+                return switch (s) {
+                    case "draft" -> ev.getStatus() == EventStatus.DRAFT;
+                    case "pending" -> ev.getStatus() == EventStatus.PENDING_APPROVAL && !"CORRECTION_REQUESTED".equals(brochureStatusByEvent.get(ev.getId()));
+                    case "approved" -> ev.getStatus() == EventStatus.APPROVED;
+                    case "published" -> ev.getStatus() == EventStatus.PUBLISHED || ev.getStatus() == EventStatus.REGISTRATION_OPEN || ev.getStatus() == EventStatus.REGISTRATION_CLOSED;
+                    case "modification" -> ev.getStatus() == EventStatus.REQUIRES_MODIFICATION || (ev.getStatus() == EventStatus.PENDING_APPROVAL && "CORRECTION_REQUESTED".equals(brochureStatusByEvent.get(ev.getId())));
+                    case "postponed" -> ev.getStatus() == EventStatus.POSTPONED;
+                    case "rejected" -> ev.getStatus() == EventStatus.REJECTED;
+                    default -> true;
+                };
+            }).count());
+        }
+        m.addAttribute("events", all.stream().filter(matches).toList());
+        m.addAttribute("filterCounts", counts);
+        m.addAttribute("selectedFilter", selected);
+        m.addAttribute("brochureStatusByEvent", brochureStatusByEvent);
+        m.addAttribute("brochureByEvent", brochureByEvent);
+        return "organizer-events";
+    }
+
+    @GetMapping("/brochures") public String organizerBrochures(@AuthenticationPrincipal UserDetails d, Model m){
+        ownership.requireApprovedOrganizer(user(d));
+        List<Event> all=events.findByOrganizer(user(d)).stream()
+                .sorted(java.util.Comparator.comparing(Event::getCreatedAt, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())).reversed())
+                .toList();
+        Map<Long,EventBrochure> brochureByEvent=new HashMap<>();
+        all.forEach(e -> brochureService.latestBrochure(e).ifPresent(b -> brochureByEvent.put(e.getId(), b)));
+        m.addAttribute("events", all);
+        m.addAttribute("brochureByEvent", brochureByEvent);
+        return "organizer-brochures";
+    }
+
+    @GetMapping("/notifications") public String organizerNotifications(@AuthenticationPrincipal UserDetails d, Model m){
+        m.addAttribute("notifications", notifications.findByRecipientOrderByCreatedAtDesc(user(d)));
+        return "organizer-notifications";
+    }
+    @PostMapping("/notifications/{id}/read") public String markOrganizerNotificationRead(
+            @AuthenticationPrincipal UserDetails d,@PathVariable Long id){
+        Notification n=notifications.findById(id).orElseThrow();
+        if (!n.getRecipient().getId().equals(user(d).getId()))
+            throw new org.springframework.security.access.AccessDeniedException("Notification belongs to another user");
+        n.setReadFlag(true); notifications.save(n);
+        return "redirect:/organizer/notifications";
+    }
+
+    @GetMapping("/profile") public String organizerProfile(@AuthenticationPrincipal UserDetails d, Model m){
+        User u=user(d);
+        m.addAttribute("user", u);
+        organizerProfiles.findByUser(u).ifPresent(p -> m.addAttribute("organizerProfile", p));
+        return "organizer-profile";
+    }
+    @PostMapping("/profile") public String updateOrganizerProfile(@AuthenticationPrincipal UserDetails d,
+            @RequestParam String fullName,@RequestParam(required=false) String phone, RedirectAttributes flash){
+        User u=user(d);
+        if (fullName == null || fullName.isBlank()) throw new IllegalArgumentException("Full name is required.");
+        u.setFullName(fullName.trim()); u.setPhone(phone);
+        users.save(u);
+        flash.addFlashAttribute("success","Profile updated.");
+        return "redirect:/organizer/profile";
     }
 @GetMapping("/events/{id}/registrations")
     public String registrations(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,Model m){
@@ -400,8 +620,8 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
     @GetMapping("/events/{id}/edit")
     public String editEvent(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,Model m){
         Event e=events.findById(id).orElseThrow(); ownership.requireEventOwner(user(d),e);
-        if(e.getStatus()!=EventStatus.DRAFT && e.getStatus()!=EventStatus.REJECTED)
-            throw new IllegalArgumentException("Only draft or rejected events can be edited");
+        if(!isEditableStatus(e.getStatus()))
+            throw new IllegalArgumentException("Only draft, rejected, modification-requested or postponed events can be edited");
         m.addAttribute("event",e);
         m.addAttribute("brochures",eventBrochures.findByEventOrderByVersionNumberDesc(e));
         brochureService.latestBrochure(e).ifPresent(b -> m.addAttribute("currentBrochure", b));
@@ -410,24 +630,51 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
         return "event-edit";
     }
     @PostMapping("/events/{id}")
-    public String updateEvent(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,
+    public String updateEvent(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,Model m,
             @RequestParam String name,@RequestParam String shortDescription,@RequestParam String fullDescription,
             @RequestParam LocalDateTime registrationClose,@RequestParam LocalDate eventDate,
+            @RequestParam(required=false) LocalDate endDate,@RequestParam(required=false) LocalDateTime registrationOpen,
             @RequestParam LocalTime startTime,@RequestParam LocalTime endTime,@RequestParam String venue,
             @RequestParam String city,@RequestParam String state,@RequestParam String country,
-            @RequestParam boolean online,@RequestParam(defaultValue="false") boolean allowExternalCollegeParticipants,@RequestParam(required=false) String meetingLink,
+            @RequestParam(defaultValue="false") boolean online,@RequestParam(required=false) String mode,@RequestParam(defaultValue="false") boolean allowExternalCollegeParticipants,@RequestParam(required=false) String meetingLink,
             @RequestParam double registrationFee,@RequestParam String rules,@RequestParam int capacity,
+            @RequestParam(required=false) String contactEmail,@RequestParam(required=false) String contactPhone,
             @RequestParam(required=false) String action,
             @RequestParam(defaultValue="false") boolean removeBrochure,
             @RequestParam(defaultValue="false") boolean removePoster,
             @RequestParam(required=false) MultipartFile poster,@RequestParam(required=false) MultipartFile brochure) throws IOException {
         Event e=events.findById(id).orElseThrow(); ownership.requireEventOwner(user(d),e);
-        if(e.getStatus()!=EventStatus.DRAFT && e.getStatus()!=EventStatus.REJECTED)
-            throw new IllegalArgumentException("Only draft or rejected events can be edited");
+        if(!isEditableStatus(e.getStatus()))
+            throw new IllegalArgumentException("Only draft, rejected, modification-requested or postponed events can be edited");
+        Mode resolvedMode = resolveMode(mode, online);
+        boolean strict = !"draft".equals(action);
+        String validationError = validateEventInputs(strict, name, shortDescription, e.getLevel(),
+                e.getOrganizingDepartment() != null ? e.getOrganizingDepartment().getId() : null,
+                e.getMinTeamSize(), e.getMaxTeamSize(), capacity, registrationFee, eventDate, endDate,
+                startTime, endTime, registrationOpen, registrationClose, venue, resolvedMode, meetingLink, contactEmail);
+        if (validationError != null) {
+            throw new IllegalArgumentException(validationError);
+        }
+        if ("preview".equals(action)) {
+            fileStorage.validatePoster(poster);
+            fileStorage.validateBrochure(brochure);
+            Event copy = copyForPreview(e, name, shortDescription, fullDescription, registrationClose, registrationOpen,
+                    eventDate, endDate, startTime, endTime, venue, city, state, country, resolvedMode,
+                    allowExternalCollegeParticipants, meetingLink, registrationFee, rules, capacity, contactEmail, contactPhone);
+            m.addAttribute("previewEvent", copy);
+            m.addAttribute("posterDataUri", posterDataUri(poster));
+            m.addAttribute("previewBrochureName", brochure == null || brochure.isEmpty() ? currentBrochureName(e) : brochure.getOriginalFilename());
+            m.addAttribute("previewBrochureSizeKb", brochure == null || brochure.isEmpty() ? currentBrochureSizeKb(e) : fileStorageSizeKb(brochure));
+            m.addAttribute("previewReturnUrl", "/organizer/events/" + e.getId() + "/edit");
+            m.addAttribute("previewReturnLabel", "Back to Edit Event form");
+            return "organizer-event-preview";
+        }
         e.setName(name); e.setShortDescription(shortDescription); e.setFullDescription(fullDescription);
-        e.setRegistrationClose(registrationClose); e.setEventDate(eventDate); e.setStartTime(startTime); e.setEndTime(endTime);
-        e.setVenue(venue); e.setCity(city); e.setState(state); e.setCountry(country); e.setOnline(online);e.setAllowExternalCollegeParticipants(allowExternalCollegeParticipants);
+        e.setRegistrationClose(registrationClose); e.setRegistrationOpen(registrationOpen != null ? registrationOpen : e.getRegistrationOpen());
+        e.setEventDate(eventDate); e.setEndDate(endDate); e.setStartTime(startTime); e.setEndTime(endTime);
+        e.setVenue(venue); e.setCity(city); e.setState(state); e.setCountry(country); e.setOnline(resolvedMode.online()); e.setHybrid(resolvedMode.hybrid()); e.setAllowExternalCollegeParticipants(allowExternalCollegeParticipants);
         e.setMeetingLink(meetingLink); e.setRegistrationFee(registrationFee); e.setRules(rules); e.setCapacity(capacity);
+        e.setContactEmail(contactEmail); e.setContactPhone(contactPhone);
         String newPoster=fileStorage.storePoster(poster);
         if(newPoster!=null) e.setPosterUrl(newPoster);
         else if(removePoster) e.setPosterUrl(null);
@@ -440,10 +687,45 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
             if (brochureService.removeCurrent(e))
                 auditLogs.record(user(d),"ORGANIZER_BROCHURE_REMOVED","EVENT",e.getId(),e.getName());
         }
-        if("submit".equals(action)) e.setStatus(EventStatus.PENDING_APPROVAL);
+        if("submit".equals(action)) {
+            e.setStatus(EventStatus.PENDING_APPROVAL);
+            e.setSubmittedAt(java.time.Instant.now());
+            e.setReviewNote(null); e.setRejectionReason(null);
+        }
         Event saved=events.save(e);
-        if("submit".equals(action)) return "redirect:/organizer/events/"+saved.getId()+"/success";
+        if("submit".equals(action)) {
+            auditLogs.record(user(d),"ORGANIZER_EVENT_SUBMITTED","EVENT",saved.getId(),
+                    saved.getName()+" ("+saved.getApplicationReference()+")");
+            return "redirect:/organizer/events/"+saved.getId()+"/success";
+        }
         return "redirect:/organizer";
+    }
+
+    private String currentBrochureName(Event e) {
+        return brochureService.latestBrochure(e).map(EventBrochure::getOriginalFilename).orElse(null);
+    }
+    private Long currentBrochureSizeKb(Event e) {
+        return brochureService.latestBrochure(e).map(b -> Math.max(1, b.getFileSize() / 1024)).orElse(null);
+    }
+    private Event copyForPreview(Event src, String name, String shortDescription, String fullDescription,
+            LocalDateTime registrationClose, LocalDateTime registrationOpen, LocalDate eventDate, LocalDate endDate,
+            LocalTime startTime, LocalTime endTime, String venue, String city, String state, String country,
+            Mode mode, boolean allowExternal, String meetingLink, double fee, String rules, int capacity,
+            String contactEmail, String contactPhone) {
+        Event c = new Event();
+        c.setId(src.getId()); c.setName(name); c.setShortDescription(shortDescription); c.setFullDescription(fullDescription);
+        c.setCategory(src.getCategory()); c.setLevel(src.getLevel());
+        c.setOrganizingInstitution(src.getOrganizingInstitution()); c.setOrganizingDepartment(src.getOrganizingDepartment());
+        c.setOrganizer(src.getOrganizer()); c.setParticipationType(src.getParticipationType());
+        c.setMinTeamSize(src.getMinTeamSize()); c.setMaxTeamSize(src.getMaxTeamSize()); c.setCapacity(capacity);
+        c.setRegistrationOpen(registrationOpen != null ? registrationOpen : src.getRegistrationOpen());
+        c.setRegistrationClose(registrationClose); c.setEventDate(eventDate); c.setEndDate(endDate);
+        c.setStartTime(startTime); c.setEndTime(endTime); c.setVenue(venue); c.setCity(city); c.setState(state); c.setCountry(country);
+        c.setOnline(mode.online()); c.setHybrid(mode.hybrid()); c.setAllowExternalCollegeParticipants(allowExternal);
+        c.setMeetingLink(meetingLink); c.setRegistrationFee(fee); c.setRules(rules);
+        c.setContactEmail(contactEmail); c.setContactPhone(contactPhone);
+        c.setPosterUrl(src.getPosterUrl()); c.setBrochureUrl(src.getBrochureUrl()); c.setStatus(src.getStatus());
+        return c;
     }
     @GetMapping("/events/{id}/brochure")
     public String brochureManage(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,Model m){
@@ -459,8 +741,8 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
         Event e=events.findById(id).orElseThrow(); ownership.requireEventOwner(user(d),e);
         var latest = brochureService.latestBrochure(e);
         boolean correctionPending = latest.map(b -> b.getStatus()==BrochureStatus.CORRECTION_REQUESTED).orElse(false);
-        if (e.getStatus()!=EventStatus.DRAFT && e.getStatus()!=EventStatus.REJECTED && !correctionPending)
-            throw new IllegalArgumentException("Brochure can only be changed while the event is a draft, rejected, or awaiting a requested brochure correction");
+        if (!isEditableStatus(e.getStatus()) && !correctionPending)
+            throw new IllegalArgumentException("Brochure can only be changed while the event is editable (draft, rejected, modification-requested or postponed) or awaiting a requested brochure correction");
         if (brochure==null || brochure.isEmpty())
             throw new IllegalArgumentException("Choose a brochure file to upload");
         FileStorageService.StoredFile stored=fileStorage.storeBrochureFile(brochure);
@@ -474,8 +756,8 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
     @PostMapping("/events/{id}/brochure/remove") @Transactional
     public String removeBrochure(@AuthenticationPrincipal UserDetails d,@PathVariable Long id,RedirectAttributes flash){
         Event e=events.findById(id).orElseThrow(); ownership.requireEventOwner(user(d),e);
-        if (e.getStatus()!=EventStatus.DRAFT && e.getStatus()!=EventStatus.REJECTED)
-            throw new IllegalArgumentException("Brochure can only be removed while the event is a draft or rejected");
+        if (!isEditableStatus(e.getStatus()))
+            throw new IllegalArgumentException("Brochure can only be removed while the event is draft, rejected, modification-requested or postponed");
         if (brochureService.removeCurrent(e)) {
             events.save(e);
             auditLogs.record(user(d),"ORGANIZER_BROCHURE_REMOVED","EVENT",e.getId(),e.getName());

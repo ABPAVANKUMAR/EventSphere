@@ -327,9 +327,9 @@ class StudentRegistrationWorkflowTest {
                         .with(SecurityMockMvcRequestPostProcessors.user(organizer.getEmail()).roles("ORGANIZER")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("event-submission-success"))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Event Submitted Successfully!")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("YOUR EVENT APPLICATION HAS BEEN SUBMITTED!")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(eventName)))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Pending Admin Approval")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("PENDING_APPROVAL")));
         mockMvc.perform(get("/events/" + saved.getId()))
                 .andExpect(status().isNotFound());
     }

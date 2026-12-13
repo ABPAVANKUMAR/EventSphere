@@ -183,6 +183,14 @@ footer{background:var(--navy);color:#cbd5e1}
 .status-badge[data-status="CORRECTION_REQUESTED"]{background:#fee2e2;color:#991b1b}
 .status-badge[data-status="SUPERSEDED"]{background:#e2e8f0;color:#475569}
 .status-badge[data-status="REMOVED"]{background:#e2e8f0;color:#991b1b}
+.status-badge[data-status="REQUIRES_MODIFICATION"]{background:#ffedd5;color:#9a3412}
+.status-badge[data-status="POSTPONED"]{background:#ede9fe;color:#5b21b6}
+.form-section-title{font-weight:800;color:var(--navy);border-bottom:2px solid #e2e8f0;padding-bottom:.4rem;margin-bottom:1rem}
+.success-icon{width:85px;height:85px;margin:auto;border-radius:50%;background:#dcfce7;color:#16a34a;font-size:48px;line-height:85px;text-align:center}
+.approval-tracker .tracker-step{display:flex;gap:.85rem;align-items:flex-start;padding:.55rem 0;position:relative;color:var(--muted)}
+.approval-tracker .tracker-step.is-complete{color:var(--ink)}
+.tracker-dot{flex:0 0 auto;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:#e2e8f0;color:#475569;border:2px solid #cbd5e1}
+.tracker-step.is-complete .tracker-dot{background:linear-gradient(135deg,var(--blue),var(--violet));color:#fff;border-color:transparent}
 .brochure-upload-box{background:linear-gradient(180deg,#f8fafc,#ffffff);border-color:#cbd5e1!important}
 .brochure-viewer{border:1px solid #cbd5e1;border-radius:14px;overflow:hidden;background:#fff}
 .brochure-viewer iframe{width:100%;height:540px;border:0;display:block}

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('My Brochures')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<div class="container-fluid"><div class="row">
+<aside th:replace="~{fragments :: organizerSidebar}"></aside>
+<main class="col-md-10 p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div><h2 class="fw-bold mb-1">Brochures</h2>
+    <p class="text-muted mb-0">The current brochure version for every event you organize.</p></div>
+    <a class="btn btn-gradient" th:href="@{/organizer/events/new}">+ CREATE NEW EVENT</a>
+  </div>
+  <div class="table-wrap card p-3">
+    <table class="table align-middle">
+      <thead><tr><th>Event</th><th>Brochure</th><th>Version</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        <tr th:each="e:${events}">
+          <td><strong th:text="${e.name}">Event</strong><br/><small class="text-muted" th:text="${#temporals.format(e.eventDate,'dd MMM yyyy')}">Date</small></td>
+          <td th:if="${brochureByEvent[e.id] != null}">
+            <span th:text="${brochureByEvent[e.id].originalFilename}">brochure.pdf</span><br/>
+            <small class="text-muted" th:text="${brochureByEvent[e.id].mimeType + ' · ' + (brochureByEvent[e.id].fileSize / 1024) + ' KB'}">Type · Size</small>
+          </td>
+          <td th:if="${brochureByEvent[e.id] == null}"><span class="text-muted">No brochure uploaded</span></td>
+          <td th:text="${brochureByEvent[e.id] != null ? brochureByEvent[e.id].versionNumber : '—'}">1</td>
+          <td><span class="badge status-badge" th:if="${brochureByEvent[e.id] != null}" th:attr="data-status=${brochureByEvent[e.id].status.name()}" th:text="${brochureByEvent[e.id].status}">PENDING</span>
+              <span class="text-muted" th:if="${brochureByEvent[e.id] == null}">—</span></td>
+          <td><div class="d-flex gap-2 flex-wrap">
+            <a class="btn btn-sm btn-primary" th:if="${brochureByEvent[e.id] != null}" th:href="@{'/files/'+${brochureByEvent[e.id].storedFilename}}" target="_blank" rel="noopener">Preview</a>
+            <a class="btn btn-sm btn-outline-primary" th:if="${brochureByEvent[e.id] != null}" th:href="@{'/files/'+${brochureByEvent[e.id].storedFilename}+'?download=true'}">Download</a>
+            <a class="btn btn-sm btn-outline-secondary" th:href="@{'/organizer/events/'+${e.id}+'/brochure'}">Manage</a>
+          </div></td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(events)}"><td colspan="5" class="text-muted">No events yet. <a th:href="@{/organizer/events/new}">Create your first event</a>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</div></div>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

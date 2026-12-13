@@ -97,6 +97,51 @@ Verified end-to-end by `BrochureWorkflowTest` (5 tests):
   otherwise exactly “Brochure not available for this event yet.” with no empty viewer.
   Brochure upload remains optional (no category/policy gate implemented).
 
+## Organizer Create Event completion pass (2026-12-13, later)
+
+Root-cause audit: the create route/form existed, but the entry point was an inconspicuous
+“Create event” link, the form lacked end-date/registration-open/hybrid/contact/preview,
+organizer Notifications/Profile/Brochures pages did not exist, there was no dedicated
+My Events page, server validation was minimal, the draft→submit endpoint accepted any
+status (duplicate submissions possible), and there were no modification/postponement
+admin decisions. All fixed by reusing the existing controllers/entities:
+
+- **Dashboard**: prominent `+ CREATE NEW EVENT` buttons (hero + section + shared sidebar),
+  shared `organizerSidebar` fragment (Dashboard, Create, My Events, Brochures,
+  Notifications, Profile, Logout) used across organizer pages.
+- **Create form** (`event-form.html`): grouped sections (Basic, Schedule incl. start/end
+  date + registration opening/deadline, Location incl. offline/online/hybrid mode,
+  Level (all 8), Eligibility, Additional incl. contact email/phone) with labelled fields,
+  the existing brochure component, submission-token idempotency, and three real actions:
+  **Save as Draft**, **Preview Event** (server-validated, renders `organizer-event-preview`
+  without persisting), **Submit for Admin Approval**. Strict server-side validation on
+  submit/preview (title/description, team sizes, capacity/fee ≥ 0, end ≥ start date,
+  single-day end-time after start, registration window ordering vs event end, venue for
+  offline/hybrid, meeting link for online/hybrid, contact email format); lenient sanity
+  checks for drafts. Edit form gained the same new fields + preview.
+- **Confirmation** (`event-submission-success.html`): exact
+  “YOUR EVENT APPLICATION HAS BEEN SUBMITTED!” message, event title, application
+  reference (`ES-APP-{id}`), submission timestamp (`submittedAt`, new column), current
+  status, and a 4-step tracker (Submitted → Admin review → Approved → Published).
+- **My Events** (`GET /organizer/events`, new `organizer-events.html`): poster, date,
+  brochure status/filename/version, approval status, submission date, review notes, and
+  contextual actions; filters with counts — Draft, Pending Approval, Approved, Published,
+  Requires Modification (incl. pending brochure corrections), Postponed, Rejected.
+  Brochures list (`/organizer/brochures`), Notifications (`/organizer/notifications`
+  with mark-read), and Profile (`/organizer/profile` view/update) pages added.
+- **Admin decisions**: new `REQUIRES_MODIFICATION` and `POSTPONED` event statuses with
+  reason-required “Request modifications” / “Recommend postponement” actions in the
+  approval workspace (organizer notified + audited, can edit & resubmit); events remain
+  unpublished until approval. Admins are now blocked from approving/rejecting/correcting
+  their **own** events (403). Duplicate-submit guard by status on the submit endpoint.
+- Schema additions are additive only (`end_date`, `hybrid`, `submitted_at`, `review_note`,
+  unique nullable `submission_token`) under `ddl-auto=update`; no data reset.
+- Covered by `OrganizerCreateEventWorkflowTest` (7 tests): dashboard/navigation visibility,
+  full form, draft + duplicate token, submit + confirmation content, admin visibility,
+  modification → edit/resubmit, postponement → resubmit → approve (brochure approved),
+  organizer-sees-approval, preview without persistence, invalid-date rejection,
+  ownership/role/self-approval guards, student/anonymous denial.
+
 ## Known partial / deferred
 
 - Event "hybrid" mode is represented by the existing online flag + venue (no separate enum).

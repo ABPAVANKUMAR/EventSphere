@@ -17,6 +17,7 @@ public interface EventRepository extends JpaRepository<Event,Long> {
     List<Event> findByStatusIn(java.util.Collection<EventStatus> statuses);
     java.util.Optional<Event> findByPosterUrl(String posterUrl);
     java.util.Optional<Event> findByBrochureUrl(String brochureUrl);
+    java.util.Optional<Event> findBySubmissionToken(String submissionToken);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from Event e where e.id = :id")
     Optional<Event> findByIdForUpdate(@Param("id") Long id);

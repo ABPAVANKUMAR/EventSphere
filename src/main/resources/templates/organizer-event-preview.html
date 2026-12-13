@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Event Preview')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container py-5">
+  <div class="dashboard-hero dashboard-hero--organizer mb-4">
+    <p class="mb-1 fw-bold text-uppercase small" style="letter-spacing:.12em">Organizer · Preview</p>
+    <h1 class="fw-bold mb-1">Event preview</h1>
+    <p class="mb-0">This is exactly how your application will appear to admins. Nothing has been saved yet — go back to adjust, then save as draft or submit for approval.</p>
+  </div>
+  <div class="alert alert-warning">Preview only — this event has <strong>not</strong> been saved or submitted.</div>
+
+  <div class="row g-4">
+    <section class="col-lg-8">
+      <div class="card p-4">
+        <div class="d-flex gap-2 flex-wrap mb-2">
+          <span class="badge badge-category" th:text="${previewEvent.category.name}">Category</span>
+          <span class="badge badge-level" th:text="${previewEvent.level}">Level</span>
+          <span class="badge bg-light text-dark" th:text="${previewEvent.hybrid ? 'Hybrid' : (previewEvent.online ? 'Online' : 'Offline')}">Mode</span>
+          <span class="badge bg-info text-dark" th:if="${previewEvent.externalCollegeAllowed}">External colleges welcome</span>
+        </div>
+        <h2 th:text="${previewEvent.name}">Event name</h2>
+        <p class="text-muted" th:text="${previewEvent.shortDescription}">Short description</p>
+        <p style="white-space:pre-wrap" th:text="${previewEvent.fullDescription}">Full description</p>
+        <h6 class="fw-bold mt-4">Rules</h6>
+        <p style="white-space:pre-wrap" th:text="${previewEvent.rules}">Rules</p>
+      </div>
+      <div class="card p-4 mt-4">
+        <h5 class="fw-bold">OFFICIAL EVENT BROCHURE (on submission)</h5>
+        <p class="mb-1" th:if="${previewBrochureName != null}">
+          <strong th:text="${previewBrochureName}">brochure.pdf</strong>
+          · <span th:text="${previewBrochureSizeKb}+' KB'">Size</span>
+          · will be reviewed by the admin with your application
+        </p>
+        <p class="text-muted mb-0" th:if="${previewBrochureName == null}">Brochure not available for this event yet. (Optional — you can add one before submitting.)</p>
+      </div>
+    </section>
+    <aside class="col-lg-4">
+      <div class="card p-4">
+        <img class="img-fluid rounded mb-3" th:if="${posterDataUri != null}" th:src="${posterDataUri}" alt="Event poster preview"/>
+        <img class="img-fluid rounded mb-3" th:if="${posterDataUri == null and previewEvent.posterUrl != null}"
+             th:src="${previewEvent.posterUrl.startsWith('http') ? previewEvent.posterUrl : '/files/' + previewEvent.posterUrl}" alt="Current event poster"/>
+        <dl class="row small mb-0">
+          <dt class="col-5">Organizer institution</dt><dd class="col-7" th:text="${previewEvent.organizingInstitution.name}">Institution</dd>
+          <dt class="col-5">Department</dt><dd class="col-7" th:text="${previewEvent.organizingDepartment != null ? previewEvent.organizingDepartment.name : 'Not specified'}">—</dd>
+          <dt class="col-5">Starts</dt><dd class="col-7" th:text="${#temporals.format(previewEvent.eventDate,'dd MMM yyyy')}+' · '+${previewEvent.startTime}">Date</dd>
+          <dt class="col-5">Ends</dt><dd class="col-7" th:text="${previewEvent.effectiveEndDate != null ? #temporals.format(previewEvent.effectiveEndDate,'dd MMM yyyy') : '—'}">Date</dd>
+          <dt class="col-5">Venue</dt><dd class="col-7" th:text="${previewEvent.venue}">Venue</dd>
+          <dt class="col-5">City / State</dt><dd class="col-7" th:text="${previewEvent.city}+' / '+${previewEvent.state}">City</dd>
+          <dt class="col-5">Participation</dt><dd class="col-7" th:text="${previewEvent.participationType}+' · team '+${previewEvent.minTeamSize}+'–'+${previewEvent.maxTeamSize}">Type</dd>
+          <dt class="col-5">Capacity</dt><dd class="col-7" th:text="${previewEvent.capacity==0?'Unlimited':previewEvent.capacity}">Capacity</dd>
+          <dt class="col-5">Fee</dt><dd class="col-7" th:text="${previewEvent.registrationFee==0?'Free':'₹'+previewEvent.registrationFee}">Fee</dd>
+          <dt class="col-5">Register by</dt><dd class="col-7" th:text="${#temporals.format(previewEvent.registrationClose,'dd MMM yyyy, HH:mm')}">Deadline</dd>
+          <dt class="col-5">Contact</dt><dd class="col-7" th:text="${(previewEvent.contactEmail != null ? previewEvent.contactEmail : '') + (previewEvent.contactPhone != null ? ' · '+previewEvent.contactPhone : '')}">Contact</dd>
+        </dl>
+      </div>
+      <a class="btn btn-primary w-100 mt-3" th:href="${previewReturnUrl}" th:text="${previewReturnLabel}">Back to form</a>
+      <a class="btn btn-outline-primary w-100 mt-2" th:href="@{/organizer/events}">Go to My Events</a>
+    </aside>
+  </div>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

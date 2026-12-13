@@ -63,6 +63,9 @@ public class Event {
 
     private LocalDate eventDate;
 
+    /** Optional multi-day end date; falls back to eventDate when null (legacy rows). */
+    private LocalDate endDate;
+
     private LocalTime startTime;
     private LocalTime endTime;
 
@@ -73,6 +76,9 @@ public class Event {
     private String country = "India";
 
     private boolean online;
+
+    /** Hybrid = online (meeting link) + physical venue; implies online=true. */
+    private boolean hybrid;
 
     private boolean allowExternalCollegeParticipants;
 
@@ -92,6 +98,16 @@ public class Event {
     private EventStatus status = EventStatus.DRAFT;
 
     private String rejectionReason;
+
+    /** Admin note for REQUIRES_MODIFICATION / POSTPONED decisions (shown to the organizer). */
+    private String reviewNote;
+
+    /** When the organizer last submitted this application for approval (null while never submitted). */
+    private Instant submittedAt;
+
+    /** Idempotency token from the create form; prevents duplicate events on double-submit/retry. */
+    @Column(unique = true, length = 64)
+    private String submissionToken;
 
     @ManyToMany
     @JoinTable(
@@ -138,6 +154,15 @@ public class Event {
 
     @Version
     private long version;
+
+    public LocalDate getEffectiveEndDate() {
+        return endDate != null ? endDate : eventDate;
+    }
+
+    /** Human-readable application reference shown on the submission confirmation page. */
+    public String getApplicationReference() {
+        return id == null ? "ES-APP-DRAFT" : "ES-APP-" + id;
+    }
 
     public boolean isExternalCollegeAllowed() {
         return allowExternalCollegeParticipants

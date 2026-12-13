@@ -138,6 +138,28 @@
               </form>
             </div>
           </div>
+          <div class="row g-3 align-items-start mt-1">
+            <div class="col-lg-6">
+              <form class="p-3 rounded" style="background:#fff7ed;border:1px dashed #fdba74" th:action="@{'/admin/events/'+${e.id}+'/request-modifications'}" method="post" data-confirm="Request modifications? The organizer can edit and resubmit; the event will not be published.">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <label class="form-label small fw-bold mb-1" th:for="${'mod-'+e.id}">Request modifications (instructions required)</label>
+                <div class="d-flex gap-2">
+                  <input class="form-control" th:id="${'mod-'+e.id}" name="reason" placeholder="e.g. Correct the fee and add eligibility rules" required/>
+                  <button class="btn btn-warning flex-shrink-0">Request modifications</button>
+                </div>
+              </form>
+            </div>
+            <div class="col-lg-6">
+              <form class="p-3 rounded" style="background:#f5f3ff;border:1px dashed #c4b5fd" th:action="@{'/admin/events/'+${e.id}+'/postpone'}" method="post" data-confirm="Recommend postponement? The organizer can update the dates and resubmit.">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <label class="form-label small fw-bold mb-1" th:for="${'postpone-'+e.id}">Recommend postponement (reason required)</label>
+                <div class="d-flex gap-2">
+                  <input class="form-control" th:id="${'postpone-'+e.id}" name="reason" placeholder="e.g. Schedule clashes with university exams" required/>
+                  <button class="btn btn-outline-secondary flex-shrink-0">Recommend postponement</button>
+                </div>
+              </form>
+            </div>
+          </div>
         </article>
 
         <div class="empty-state" th:if="${#lists.isEmpty(pendingEvents)}">
@@ -167,6 +189,33 @@
               <tbody>
                 <tr th:each="e:${recentRejected}"><td th:text="${e.name}"></td><td class="small" th:text="${e.rejectionReason}">Reason</td></tr>
                 <tr th:if="${#lists.isEmpty(recentRejected)}"><td colspan="2" class="text-muted">No rejected events.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3 mt-1">
+        <div class="col-lg-6">
+          <div class="card p-3 h-100 table-wrap">
+            <h6 class="fw-bold">Awaiting modifications <span class="badge bg-warning text-dark" th:text="${modificationCount}">0</span></h6>
+            <table class="table table-sm align-middle mb-0">
+              <thead><tr><th>Event</th><th>Instructions</th></tr></thead>
+              <tbody>
+                <tr th:each="e:${modificationEvents}"><td th:text="${e.name}"></td><td class="small" th:text="${e.reviewNote}">Note</td></tr>
+                <tr th:if="${#lists.isEmpty(modificationEvents)}"><td colspan="2" class="text-muted">None.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="card p-3 h-100 table-wrap">
+            <h6 class="fw-bold">Postponement recommended <span class="badge bg-secondary" th:text="${postponedCount}">0</span></h6>
+            <table class="table table-sm align-middle mb-0">
+              <thead><tr><th>Event</th><th>Reason</th></tr></thead>
+              <tbody>
+                <tr th:each="e:${postponedEvents}"><td th:text="${e.name}"></td><td class="small" th:text="${e.reviewNote}">Reason</td></tr>
+                <tr th:if="${#lists.isEmpty(postponedEvents)}"><td colspan="2" class="text-muted">None.</td></tr>
               </tbody>
             </table>
           </div>
