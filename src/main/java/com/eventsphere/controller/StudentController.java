@@ -7,6 +7,7 @@ import com.eventsphere.service.RegistrationService;
 import com.eventsphere.service.EventEligibilityService;
 import com.eventsphere.service.EventRecommendationService;
 import com.eventsphere.service.CampusXPService;
+import com.eventsphere.service.CertificateQrService;
 import com.eventsphere.entity.TeamInvitationStatus;
 import com.eventsphere.repository.TeamInvitationRepository;
 import com.eventsphere.repository.AttendanceRepository;
@@ -41,6 +42,7 @@ public class StudentController {
     private final EventEligibilityService eligibility;
     private final EventRecommendationService recommendations;
     private final CampusXPService campusXP;
+    private final CertificateQrService certificateQr;
     public StudentController(UserRepository users, StudentProfileRepository profiles, EventRepository events,
             RegistrationRepository registrations, NotificationRepository notifications, XPTransactionRepository xp,
             MissionRepository missions, MissionCompletionRepository completions, HeroNominationRepository heroes,
@@ -49,7 +51,7 @@ public class StudentController {
             InstitutionRepository institutions, DepartmentRepository departments,             XPService xpService,
             OwnershipService ownership,
             RegistrationService registrationService, EventEligibilityService eligibility,
-            EventRecommendationService recommendations, CampusXPService campusXP) {
+            EventRecommendationService recommendations, CampusXPService campusXP, CertificateQrService certificateQr) {
         this.users=users; this.profiles=profiles; this.events=events; this.registrations=registrations;
         this.notifications=notifications; this.xp=xp; this.missions=missions; this.completions=completions;
         this.heroes=heroes; this.certificates=certificates; this.teams=teams; this.teamMembers=teamMembers;
@@ -59,6 +61,7 @@ public class StudentController {
         this.eligibility=eligibility;
         this.recommendations=recommendations;
         this.campusXP=campusXP;
+        this.certificateQr=certificateQr;
     }
     private User user(UserDetails d){return users.findByEmail(d.getUsername()).orElseThrow();}
     static java.util.List<EventStatus> publicEventStatuses(){
@@ -69,6 +72,7 @@ public class StudentController {
         User u=user(d); StudentProfile p=profiles.findByUser(u).orElse(null);
         m.addAttribute("student",u);m.addAttribute("profile",p);m.addAttribute("registrations",registrations.findByStudent(u));
         m.addAttribute("notifications",notifications.findByRecipientOrderByCreatedAtDesc(u));
+        m.addAttribute("certificateCount",certificates.findByStudentOrderByIssuedAtDesc(u).size());
         m.addAttribute("recommended",recommendations.recommend(events.findByStatusIn(publicEventStatuses()),p,4));
         return "student-dashboard";
     }
@@ -225,6 +229,13 @@ public class StudentController {
     }
 
     private record TimeMachineEntry(Instant occurredAt, String type, String event, String details, String reference) {}
+    @GetMapping("/certificates")
+    public String certificateCentre(@AuthenticationPrincipal UserDetails d,Model m){
+        User student=user(d);
+        m.addAttribute("student",student);
+        m.addAttribute("certificates",certificates.findByStudentOrderByIssuedAtDesc(student));
+        return "certificate-centre";
+    }
     @GetMapping("/certificates/{reference}/download")
     public String downloadCertificate(@AuthenticationPrincipal UserDetails d,@PathVariable String reference,
                                       Model model,HttpServletResponse response){
@@ -236,6 +247,7 @@ public class StudentController {
         response.setHeader("Content-Disposition",
                 "attachment; filename=EventSphere-Certificate-"+certificate.getId()+".html");
         model.addAttribute("certificate",certificate);
+        model.addAttribute("qrDataUri",certificateQr.verificationQrDataUri(certificate.getReference()));
         return "certificate-download";
     }
     @GetMapping("/teams") public String teams(@AuthenticationPrincipal UserDetails d,Model m){

@@ -1,0 +1,17 @@
+<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Leaderboard')}"></head><body><nav th:replace="~{fragments :: nav}"></nav><main class="container py-5">
+<h1 class="fw-bold mb-1">Campus XP Leaderboard</h1><p class="text-muted mb-4">Ranked by verified XP from participation, missions, wins and achievements. XP is awarded only server-side for verified activity.</p>
+<div class="row g-4">
+<div class="col-lg-5"><div class="card p-4 h-100"><h4 class="fw-bold mb-3">Top Students</h4>
+<div class="table-wrap"><table class="table align-middle mb-0"><thead><tr><th>#</th><th>Student</th><th>College</th><th class="text-end">XP</th></tr></thead><tbody>
+<tr th:each="s,st:${topStudents}"><td><span class="badge" th:classappend="${st.index==0?'lb-rank1':(st.index==1?'lb-rank2':(st.index==2?'lb-rank3':'bg-light text-dark'))}" th:text="${st.index+1}"></span></td><td th:text="${s.user.fullName}"></td><td class="small text-muted" th:text="${s.institution!=null?s.institution.name:'—'}"></td><td class="text-end fw-bold" th:text="${s.xp}"></td></tr>
+<tr th:if="${#lists.isEmpty(topStudents)}"><td colspan="4" class="text-muted">No XP awarded yet.</td></tr></tbody></table></div></div></div>
+<div class="col-lg-7"><div class="row g-4">
+<div class="col-12"><div class="card p-4"><h4 class="fw-bold mb-3">Top Colleges</h4>
+<div class="table-wrap"><table class="table align-middle mb-0"><thead><tr><th>#</th><th>Institution</th><th>Location</th><th class="text-end">Total XP</th></tr></thead><tbody>
+<tr th:each="row,st:${topColleges}"><td><span class="badge" th:classappend="${st.index==0?'lb-rank1':(st.index==1?'lb-rank2':(st.index==2?'lb-rank3':'bg-light text-dark'))}" th:text="${st.index+1}"></span></td><td th:text="${row[0].name}"></td><td class="small text-muted" th:text="${row[0].city+', '+row[0].state}"></td><td class="text-end fw-bold" th:text="${row[1]}"></td></tr>
+<tr th:if="${#lists.isEmpty(topColleges)}"><td colspan="4" class="text-muted">No college XP yet.</td></tr></tbody></table></div></div></div>
+<div class="col-12"><div class="card p-4"><h4 class="fw-bold mb-3">Top Universities</h4>
+<div class="table-wrap"><table class="table align-middle mb-0"><thead><tr><th>#</th><th>University</th><th>State</th><th class="text-end">Total XP</th></tr></thead><tbody>
+<tr th:each="row,st:${topUniversities}"><td><span class="badge" th:classappend="${st.index==0?'lb-rank1':(st.index==1?'lb-rank2':(st.index==2?'lb-rank3':'bg-light text-dark'))}" th:text="${st.index+1}"></span></td><td><a th:href="@{'/universities/'+${row[0].id}}" th:text="${row[0].name}"></a></td><td class="small text-muted" th:text="${row[0].state!=null?row[0].state:'—'}"></td><td class="text-end fw-bold" th:text="${row[1]}"></td></tr>
+<tr th:if="${#lists.isEmpty(topUniversities)}"><td colspan="4" class="text-muted">No university XP yet.</td></tr></tbody></table></div></div></div>
+</div></div></div></main></body></html>

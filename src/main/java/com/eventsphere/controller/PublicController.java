@@ -5,6 +5,7 @@ import com.eventsphere.entity.*;
 import com.eventsphere.dto.OrganizerRegistrationForm;
 import com.eventsphere.dto.StudentRegistrationForm;
 import com.eventsphere.repository.*;
+import com.eventsphere.service.CertificateQrService;
 import com.eventsphere.service.RegistrationService;
 import com.eventsphere.service.StudentRegistrationService;
 import com.eventsphere.service.OrganizerRegistrationService;
@@ -37,8 +38,10 @@ public class PublicController {
     private final MissionRepository missions;
     private final NotificationRepository notifications;
     private final CertificateRepository certificateRepository;
+    private final EventCategoryRepository categories;
     private final StudentRegistrationService studentRegistrationService;
     private final OrganizerRegistrationService organizerRegistrationService;
+    private final CertificateQrService certificateQr;
 
     public PublicController(
             EventRepository events,
@@ -55,8 +58,10 @@ public class PublicController {
             MissionRepository missions,
             NotificationRepository notifications,
             CertificateRepository certificateRepository,
+            EventCategoryRepository categories,
             StudentRegistrationService studentRegistrationService,
-            OrganizerRegistrationService organizerRegistrationService) {
+            OrganizerRegistrationService organizerRegistrationService,
+            CertificateQrService certificateQr) {
 
         this.events = events;
         this.institutions = institutions;
@@ -72,8 +77,10 @@ public class PublicController {
         this.missions = missions;
         this.notifications = notifications;
         this.certificateRepository = certificateRepository;
+        this.categories = categories;
         this.studentRegistrationService = studentRegistrationService;
         this.organizerRegistrationService = organizerRegistrationService;
+        this.certificateQr = certificateQr;
     }
 
     static java.util.List<EventStatus> publicEventStatuses() {
@@ -117,15 +124,91 @@ public class PublicController {
     }
 
     @GetMapping("/institutions")
-    public String institutions(Model model) {
-        model.addAttribute("institutions", institutions.findAll());
+    public String institutions(Model model,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Long universityId,
+            @RequestParam(required = false) String state,
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) Boolean verified,
+            @RequestParam(defaultValue = "1") int page) {
+        List<Institution> result = institutions.findAll().stream()
+                .filter(i -> search == null || search.isBlank()
+                        || i.getName().toLowerCase().contains(search.toLowerCase())
+                        || i.getCode().toLowerCase().contains(search.toLowerCase()))
+                .filter(i -> universityId == null
+                        || (i.getUniversity() != null && universityId.equals(i.getUniversity().getId())))
+                .filter(i -> state == null || state.isBlank()
+                        || state.equalsIgnoreCase(Objects.toString(i.getState(), "")))
+                .filter(i -> city == null || city.isBlank()
+                        || city.equalsIgnoreCase(Objects.toString(i.getCity(), "")))
+                .filter(i -> type == null || type.isBlank()
+                        || type.equalsIgnoreCase(Objects.toString(i.getInstitutionType(), "")))
+                .filter(i -> verified == null || i.isVerified() == verified)
+                .sorted(Comparator.comparing(Institution::getName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        int pageSize = 12;
+        int totalPages = Math.max(1, (int) Math.ceil(result.size() / (double) pageSize));
+        int safePage = Math.min(Math.max(page, 1), totalPages);
+        int from = (safePage - 1) * pageSize;
+        model.addAttribute("institutions", result.subList(from, Math.min(from + pageSize, result.size())));
+        model.addAttribute("universities", universities.findAll());
+        model.addAttribute("page", safePage);
+        model.addAttribute("totalPages", totalPages);
+        model.addAttribute("totalInstitutions", result.size());
         return "institutions";
     }
 
     @GetMapping("/universities")
-    public String universities(Model model) {
-        model.addAttribute("universities", universities.findAll());
+    public String universities(Model model,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String state) {
+        List<University> result = universities.findAll().stream()
+                .filter(u -> search == null || search.isBlank()
+                        || u.getName().toLowerCase().contains(search.toLowerCase())
+                        || u.getCode().toLowerCase().contains(search.toLowerCase()))
+                .filter(u -> state == null || state.isBlank()
+                        || state.equalsIgnoreCase(Objects.toString(u.getState(), "")))
+                .sorted(Comparator.comparing(University::getName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        Map<Long, Long> affiliatedCounts = new HashMap<>();
+        for (Institution institution : institutions.findAll()) {
+            if (institution.getUniversity() != null) {
+                affiliatedCounts.merge(institution.getUniversity().getId(), 1L, Long::sum);
+            }
+        }
+        model.addAttribute("universities", result);
+        model.addAttribute("affiliatedCounts", affiliatedCounts);
+        model.addAttribute("states", universities.findAll().stream()
+                .map(University::getState).filter(Objects::nonNull).distinct().sorted().toList());
         return "universities";
+    }
+
+    @GetMapping("/universities/{id}")
+    public String universityProfile(@PathVariable Long id, Model model) {
+        University university = universities.findById(id).orElseThrow();
+        List<Institution> affiliated = institutions.findByUniversity(university);
+        Set<Long> affiliatedIds = new HashSet<>();
+        affiliated.forEach(i -> affiliatedIds.add(i.getId()));
+        List<Event> universityEvents = events.findByStatusIn(publicEventStatuses()).stream()
+                .filter(e -> e.getOrganizingInstitution() != null
+                        && affiliatedIds.contains(e.getOrganizingInstitution().getId()))
+                .toList();
+        model.addAttribute("university", university);
+        model.addAttribute("institutions", affiliated);
+        model.addAttribute("events", universityEvents);
+        return "university-profile";
+    }
+
+    @GetMapping("/leaderboard")
+    public String leaderboard(Model model) {
+        model.addAttribute("topStudents", profiles.findTopStudentsByXp(
+                org.springframework.data.domain.PageRequest.of(0, 20)));
+        model.addAttribute("topColleges", profiles.findCollegeXpTotals(
+                org.springframework.data.domain.PageRequest.of(0, 10)));
+        model.addAttribute("topUniversities", profiles.findUniversityXpTotals(
+                org.springframework.data.domain.PageRequest.of(0, 10)));
+        return "leaderboard";
     }
 
     // STUDENT REGISTRATION
@@ -216,6 +299,8 @@ public class PublicController {
             @RequestParam(required = false) String institution,
             @RequestParam(required = false) String city,
             @RequestParam(required = false) String mode,
+            @RequestParam(required = false) String university,
+            @RequestParam(required = false) String state,
             @RequestParam(required = false) String search,
             Model model) {
 
@@ -239,6 +324,14 @@ public class PublicController {
                         (mode == null || mode.isBlank()
                                 || ("online".equalsIgnoreCase(mode) == e.isOnline()))
                         &&
+                        (university == null || university.isBlank()
+                                || (e.getOrganizingInstitution().getUniversity() != null
+                                    && e.getOrganizingInstitution().getUniversity().getName()
+                                        .toLowerCase().contains(university.toLowerCase())))
+                        &&
+                        (state == null || state.isBlank()
+                                || state.equalsIgnoreCase(Objects.toString(e.getState(), "")))
+                        &&
                         (search == null || search.isBlank()
                                 || e.getName().toLowerCase().contains(search.toLowerCase()))
                 )
@@ -247,8 +340,23 @@ public class PublicController {
         model.addAttribute("events", result);
         model.addAttribute("levels", EventLevel.values());
         model.addAttribute("institutions", institutions.findAll());
+        model.addAttribute("universities", universities.findAll());
+        model.addAttribute("categories", categoriesList());
+        Map<Long, Long> registeredCounts = new HashMap<>();
+        if (!result.isEmpty()) {
+            registrations.countByEventIdsIn(result, List.of(RegistrationStatus.PENDING,
+                            RegistrationStatus.APPROVED, RegistrationStatus.CONFIRMED))
+                    .forEach(row -> registeredCounts.put((Long) row[0], (Long) row[1]));
+        }
+        model.addAttribute("registeredCounts", registeredCounts);
 
         return "events";
+    }
+
+    private List<EventCategory> categoriesList() {
+        return categories.findAll().stream()
+                .sorted(Comparator.comparing(EventCategory::getName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 
     @GetMapping("/events/{id}")
@@ -302,6 +410,9 @@ public class PublicController {
 
         model.addAttribute("reference", reference);
         model.addAttribute("certificate", certificate.orElse(null));
+        if (certificate.isPresent()) {
+            model.addAttribute("qrDataUri", certificateQr.verificationQrDataUri(reference));
+        }
 
         return "certificate-verification";
     }

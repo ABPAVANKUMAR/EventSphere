@@ -1,0 +1,17 @@
+<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head(${university.name})}"></head><body><nav th:replace="~{fragments :: nav}"></nav><main class="container py-5">
+<div class="theme-banner mb-4">
+<span class="badge badge-verified" th:if="${university.verified}">Verified on EventSphere</span>
+<h1 class="fw-bold mt-2 mb-1" th:text="${university.name}"></h1>
+<p class="mb-0" th:text="${university.code+' · '+university.location+(university.state!=null?', '+university.state:'')}"></p>
+<a class="btn btn-light btn-sm mt-3" th:if="${university.website}" th:href="${university.website}" target="_blank" rel="noopener">Official website</a>
+</div>
+<h3 class="fw-bold mt-4 mb-3">Affiliated institutions on EventSphere</h3>
+<div class="row g-4"><div class="col-md-4" th:each="i:${institutions}"><div class="card p-4 h-100">
+<span class="badge badge-verified" th:if="${i.verified}">✓ Verified</span>
+<h5 class="mt-2" th:text="${i.name}"></h5><p class="text-muted mb-2" th:text="${i.city+', '+i.state}"></p>
+<a class="btn btn-outline-primary btn-sm" th:href="@{/institutions(universityId=${university.id})}">View institution</a></div></div></div>
+<div class="empty-state" th:if="${#lists.isEmpty(institutions)}"><p class="mb-0">No affiliated institutions are listed on EventSphere yet.</p></div>
+<h3 class="fw-bold mt-5 mb-3">Events by affiliated institutions</h3>
+<div class="row g-4"><div class="col-md-4" th:each="e:${events}"><div class="card event-card h-100"><div class="poster-placeholder" th:attr="data-category=${e.category.name}" th:text="${e.name.substring(0,1)}"></div><div class="card-body"><span class="badge badge-category" th:text="${e.category.name}"></span><h5 class="mt-2" th:text="${e.name}"></h5><p class="small text-muted" th:text="${e.organizingInstitution.name}+' · '+${#temporals.format(e.eventDate,'dd MMM yyyy')}"></p><a class="btn btn-outline-primary btn-sm w-100" th:href="@{'/events/'+${e.id}}">View details</a></div></div></div></div>
+<div class="empty-state" th:if="${#lists.isEmpty(events)}"><p class="mb-0">No published events from affiliated institutions yet.</p></div>
+</main></body></html>

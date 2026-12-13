@@ -1,1 +1,15 @@
-<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Universities')}"></head><body><nav th:replace="~{fragments :: nav}"></nav><main class="container py-5"><h1 class="fw-bold mb-4">University directory</h1><div class="row g-4"><div class="col-md-6" th:each="u:${universities}"><div class="card p-4"><h4 th:text="${u.name}"></h4><p th:text="${u.code+' · '+u.location}"></p><a th:if="${u.website}" th:href="${u.website}" class="btn btn-outline-primary">Visit university</a></div></div></div></main></body></html>
+<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Universities')}"></head><body><nav th:replace="~{fragments :: nav}"></nav><main class="container py-5">
+<div class="d-flex justify-content-between align-items-end mb-4"><div><p class="text-primary fw-bold mb-1">University network</p><h1 class="fw-bold mb-0">University directory</h1></div><span class="badge bg-light text-dark" th:text="${universities.size()}+' universities'"></span></div>
+<form class="card p-3 mb-4" method="get" role="search"><div class="row g-2">
+<div class="col-md-6"><label class="visually-hidden" for="uSearch">Search universities</label><input id="uSearch" class="form-control" name="search" placeholder="Search by university name or code"/></div>
+<div class="col-md-4"><label class="visually-hidden" for="uState">State</label><select id="uState" class="form-select" name="state"><option value="">All states</option><option th:each="s:${states}" th:value="${s}" th:text="${s}"></option></select></div>
+<div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Search</button></div></div></form>
+<div class="row g-4"><div class="col-md-6" th:each="u:${universities}"><div class="card p-4 h-100">
+<span class="badge badge-verified" th:if="${u.verified}">Verified on EventSphere</span>
+<h4 class="mt-2" th:text="${u.name}"></h4>
+<p class="text-muted mb-1" th:text="${u.code+' · '+u.location+(u.state!=null?', '+u.state:'')}"></p>
+<p class="small mb-3" th:text="${(affiliatedCounts[u.id] ?: 0)+' affiliated institution(s) on EventSphere'}"></p>
+<div class="d-flex gap-2 flex-wrap"><a class="btn btn-gradient btn-sm" th:href="@{'/universities/'+${u.id}}">View profile</a><a class="btn btn-outline-primary btn-sm" th:if="${u.website}" th:href="${u.website}" target="_blank" rel="noopener">Official website</a></div>
+</div></div></div>
+<div class="empty-state" th:if="${#lists.isEmpty(universities)}"><h5>No universities found</h5><p class="text-muted mb-0">Try a different search or state.</p></div>
+</main></body></html>

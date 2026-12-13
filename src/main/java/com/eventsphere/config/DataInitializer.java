@@ -49,6 +49,7 @@ public class DataInitializer implements CommandLineRunner {
         Institution tech=institution("National Engineering College","NEC","Engineering College",vt,"Karnataka","Bengaluru");
         Institution arts=institution("River Valley Arts & Science","RVASC","Arts and Science College",du,"Maharashtra","Pune");
         Institution poly=institution("Central Polytechnic Institute","CPI","Polytechnic",vt,"Karnataka","Mysuru");
+Institution bgs=new Institution(); bgs.setName("BGS College of Engineering and Technology"); bgs.setCode("BGCET"); bgs.setInstitutionType("Engineering College"); bgs.setState("Karnataka"); bgs.setCity("Bengaluru"); bgs.setEmail("connect@bgcet.example.edu"); bgs.setVerified(false); institutions.save(bgs);
 
         User institutionAdmin=createUser("institution.admin@nec.example","NEC Institution Admin","password",institutionAdminRole);
         institutionAdmin.setInstitution(tech); institutionAdmin=users.save(institutionAdmin);

@@ -1,0 +1,17 @@
+<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('My Certificates')}"></head><body><nav th:replace="~{fragments :: nav}"></nav><main class="container py-5">
+<div class="d-flex justify-content-between align-items-end mb-4"><div><p class="text-primary fw-bold mb-1">Certificate Centre</p><h1 class="fw-bold mb-0">My certificates</h1></div><span class="badge bg-light text-dark" th:text="${certificates.size()}+' certificate(s)'"></span></div>
+<p class="text-muted mb-4">Every verified certificate you earn — from any college or university event — in one place. Certificates are issued only after verified attendance and cannot be edited.</p>
+<div class="row g-4"><div class="col-md-6" th:each="c:${certificates}"><div class="card p-4 h-100 cert-frame">
+<span class="badge badge-category" th:text="${c.type}"></span>
+<h4 class="mt-3 mb-1" th:text="${c.event.name}"></h4>
+<p class="text-muted mb-1" th:text="${c.event.organizingInstitution.name}"></p>
+<p class="small mb-1" th:text="${'Event date: '+#temporals.format(c.event.eventDate,'dd MMMM yyyy')}"></p>
+<p class="small mb-1" th:text="${'Issued: '+#temporals.format(c.issuedAt,'dd MMMM yyyy')}"></p>
+<p class="small mb-1" th:if="${c.issuedBy != null}" th:text="${'Issued by: '+c.issuedBy}"></p>
+<p class="small mb-3"><span class="text-muted">Reference:</span> <strong th:text="${c.reference}"></strong></p>
+<div class="d-flex gap-2 flex-wrap">
+<a class="btn btn-gradient btn-sm" th:href="@{'/student/certificates/'+${c.reference}+'/download'}">Download</a>
+<a class="btn btn-outline-primary btn-sm" th:href="@{'/certificates/verify/'+${c.reference}}" target="_blank" rel="noopener">Verify publicly</a>
+</div></div></div></div>
+<div class="empty-state" th:if="${#lists.isEmpty(certificates)}"><h5>No certificates yet</h5><p class="text-muted mb-0">Attend an approved event and your participation certificate will appear here automatically.</p><a class="btn btn-primary mt-3" th:href="@{/events}">Browse events</a></div>
+</main></body></html>

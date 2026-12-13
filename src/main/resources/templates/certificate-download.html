@@ -23,11 +23,14 @@
     <div class="name" th:text="${certificate.student.fullName}">Student Name</div>
     <p>for verified participation in</p>
     <div class="event" th:text="${certificate.event.name}">Event Name</div>
+    <p th:text="${certificate.event.organizingInstitution.name}">Institution</p>
     <p th:text="${#temporals.format(certificate.event.eventDate,'dd MMMM yyyy')}">Event date</p>
     <div class="meta">
         <p th:text="'Issued '+${#temporals.format(certificate.issuedAt,'dd MMMM yyyy')}"></p>
+        <p th:if="${certificate.issuedBy != null}" th:text="'Issued by '+${certificate.issuedBy}"></p>
         <p th:text="'Verification reference: '+${certificate.reference}"></p>
         <p>Verify at the EventSphere certificate verification page.</p>
+        <p><img th:if="${qrDataUri != null}" th:src="${qrDataUri}" alt="QR code for certificate verification" width="140" height="140"/></p>
     </div>
 </main>
 </body>

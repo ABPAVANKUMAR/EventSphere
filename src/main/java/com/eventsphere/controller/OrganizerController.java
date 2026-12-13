@@ -333,6 +333,7 @@ public String analytics(@AuthenticationPrincipal UserDetails d,@PathVariable Lon
         certificate.setEvent(event);
         certificate.setStudent(student);
         certificate.setType(type.trim());
+        certificate.setIssuedBy(user(d).getFullName()+" <"+user(d).getEmail()+">");
         certificate.setReference("CERT-"+UUID.randomUUID().toString().substring(0,10).toUpperCase());
         certificate=certificates.save(certificate);
         auditLogs.record(user(d),"ORGANIZER_CERTIFICATE_ISSUED","CERTIFICATE",certificate.getId(),

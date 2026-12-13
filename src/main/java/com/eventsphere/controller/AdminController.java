@@ -37,6 +37,7 @@ public class AdminController {
         m.addAttribute("pendingOrganizerApplications",organizers.findAll().stream()
                 .filter(profile -> !profile.isEffectivelyApproved()).toList());
         m.addAttribute("categories",categories.findAll());
+        m.addAttribute("allInstitutions",institutions.findAll());
         return "admin-dashboard";
     }
     @PostMapping("/events/{id}/approve") @Transactional
@@ -60,6 +61,16 @@ public class AdminController {
         User actor=user(details);
         if(actor.getId().equals(id)) throw new IllegalArgumentException("You cannot deactivate your own admin account.");
         User u=users.findById(id).orElseThrow();u.setActive(!u.isActive());users.save(u);return "redirect:/admin";}
+    @PostMapping("/institutions/{id}/verify") @Transactional
+    public String verifyInstitution(@AuthenticationPrincipal UserDetails details,@PathVariable Long id){
+        User actor=user(details);
+        Institution i=institutions.findById(id).orElseThrow();
+        if(i.isVerified()) throw new IllegalArgumentException("Institution is already verified.");
+        i.setVerified(true); i.setVerifiedBy(actor.getEmail()); i.setVerifiedAt(java.time.Instant.now());
+        institutions.save(i);
+        auditLogs.record(actor,"ADMIN_INSTITUTION_VERIFIED","INSTITUTION",i.getId(),i.getName()+" ("+i.getCode()+")");
+        return "redirect:/admin";
+    }
     @PostMapping("/institutions") public String institution(@RequestParam String name,@RequestParam String code,@RequestParam String institutionType,
             @RequestParam(required=false) Long universityId,@RequestParam String state,@RequestParam String city,@RequestParam String email,@RequestParam(required=false) String website){
         Institution i=new Institution();i.setName(name);i.setCode(code);i.setInstitutionType(institutionType);if(universityId!=null)i.setUniversity(universities.findById(universityId).orElseThrow());

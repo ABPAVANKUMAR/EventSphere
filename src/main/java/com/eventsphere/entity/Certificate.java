@@ -10,5 +10,6 @@ public class Certificate {
     @ManyToOne(optional=false) private Event event;
     @ManyToOne(optional=false) private User student;
     private String type;
+    private String issuedBy;
     private Instant issuedAt = Instant.now();
 }

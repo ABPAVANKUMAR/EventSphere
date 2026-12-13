@@ -1,2 +1,14 @@
-<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Certificate Verification')}"></head><body><nav th:replace="~{fragments :: nav}"></nav><main class="container py-5"><div class="card p-5 text-center"><h1>Certificate verification</h1><p class="lead" th:text="${reference}"></p><div th:if="${certificate != null}" class="alert alert-success mt-3">Verified: <strong th:text="${certificate.type}"></strong> for <strong th:text="${certificate.student.fullName}"></strong></div>
+<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Certificate Verification')}"></head><body><nav th:replace="~{fragments :: nav}"></nav><main class="container py-5"><div class="card p-5 text-center cert-frame mx-auto" style="max-width:760px"><h1 class="fw-bold">Certificate verification</h1><p class="lead" th:text="${reference}"></p>
+<div th:if="${certificate != null}">
+<div class="alert alert-success mt-3">✓ <strong>Verified certificate</strong></div>
+<img th:if="${qrDataUri != null}" th:src="${qrDataUri}" alt="QR code linking to this verification" class="my-3" width="180" height="180"/>
+<dl class="row text-start small mx-auto mt-3" style="max-width:480px">
+<dt class="col-sm-4">Certificate</dt><dd class="col-sm-8" th:text="${certificate.type}"></dd>
+<dt class="col-sm-4">Awarded to</dt><dd class="col-sm-8" th:text="${certificate.student.fullName}"></dd>
+<dt class="col-sm-4">Event</dt><dd class="col-sm-8" th:text="${certificate.event.name}"></dd>
+<dt class="col-sm-4">Institution</dt><dd class="col-sm-8" th:text="${certificate.event.organizingInstitution.name}"></dd>
+<dt class="col-sm-4">Event date</dt><dd class="col-sm-8" th:text="${#temporals.format(certificate.event.eventDate,'dd MMMM yyyy')}"></dd>
+<dt class="col-sm-4">Issued</dt><dd class="col-sm-8" th:text="${#temporals.format(certificate.issuedAt,'dd MMMM yyyy')}"></dd>
+<dt class="col-sm-4" th:if="${certificate.issuedBy != null}">Issued by</dt><dd class="col-sm-8" th:if="${certificate.issuedBy != null}" th:text="${certificate.issuedBy}"></dd>
+</dl></div>
 <div th:if="${certificate == null}" class="alert alert-warning mt-3">No certificate was found for this reference.</div></div></main></body></html>

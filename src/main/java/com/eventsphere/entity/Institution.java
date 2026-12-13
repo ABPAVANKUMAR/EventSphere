@@ -17,5 +17,7 @@ public class Institution {
     private String contact;
     private String logoUrl;
     private boolean verified;
+    private String verifiedBy;
+    private java.time.Instant verifiedAt;
     private String country = "India";
 }

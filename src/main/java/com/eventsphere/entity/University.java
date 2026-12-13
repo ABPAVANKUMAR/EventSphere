@@ -8,6 +8,7 @@ public class University {
     @Column(nullable=false, unique=true) private String name;
     @Column(nullable=false, unique=true) private String code;
     private String location;
+    private String state;
     private String website;
     private boolean verified;
 }

@@ -1,1 +1,26 @@
-<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Institutions')}"></head><body><nav th:replace="~{fragments :: nav}"></nav><main class="container py-5"><h1 class="fw-bold mb-4">Institution directory</h1><div class="row g-4"><div class="col-md-4" th:each="i:${institutions}"><div class="card p-4 h-100"><span class="badge bg-success" th:if="${i.verified}">Verified</span><h4 class="mt-2" th:text="${i.name}"></h4><p class="text-muted" th:text="${i.institutionType}"></p><p th:text="${i.city+', '+i.state}"></p><a th:if="${i.website}" th:href="${i.website}" class="btn btn-outline-primary">Website</a></div></div></div></main></body></html>
+<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Institutions')}"></head><body><nav th:replace="~{fragments :: nav}"></nav><main class="container py-5">
+<div class="d-flex justify-content-between align-items-end mb-4"><div><p class="text-primary fw-bold mb-1">College network</p><h1 class="fw-bold mb-0">Institution directory</h1></div><span class="badge bg-light text-dark" th:text="${totalInstitutions}+' institutions'"></span></div>
+<form class="card p-3 mb-4" method="get" role="search"><div class="row g-2">
+<div class="col-md-3"><label class="visually-hidden" for="iSearch">Search institutions</label><input id="iSearch" class="form-control" name="search" placeholder="Name or code"/></div>
+<div class="col-md-3"><label class="visually-hidden" for="iUni">University</label><select id="iUni" class="form-select" name="universityId"><option value="">All universities</option><option th:each="u:${universities}" th:value="${u.id}" th:text="${u.name}"></option></select></div>
+<div class="col-md-2"><label class="visually-hidden" for="iState">State</label><input id="iState" class="form-control" name="state" placeholder="State"/></div>
+<div class="col-md-2"><label class="visually-hidden" for="iCity">City</label><input id="iCity" class="form-control" name="city" placeholder="City"/></div>
+<div class="col-md-2"><label class="visually-hidden" for="iType">Type</label><select id="iType" class="form-select" name="type"><option value="">All types</option><option value="Engineering">Engineering</option><option value="Arts &amp; Science">Arts &amp; Science</option><option value="University">University</option><option value="College">College</option></select></div>
+<div class="col-md-2"><label class="visually-hidden" for="iVerified">Verification</label><select id="iVerified" class="form-select" name="verified"><option value="">Any verification</option><option value="true">Verified only</option><option value="false">Not verified</option></select></div>
+<div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Filter</button></div>
+</div></form>
+<div class="row g-4"><div class="col-md-4" th:each="i:${institutions}"><div class="card p-4 h-100">
+<span class="badge badge-verified" th:if="${i.verified}">✓ Verified institution</span>
+<h4 class="mt-2" th:text="${i.name}"></h4>
+<p class="text-muted mb-1" th:text="${i.institutionType}"></p>
+<p class="mb-1" th:text="${i.city+', '+i.state}"></p>
+<p class="small mb-1" th:if="${i.university != null}">University: <a th:href="@{'/universities/'+${i.university.id}}" th:text="${i.university.name}"></a></p>
+<p class="verified-note mb-2" th:if="${i.verified and i.verifiedBy != null}" th:text="${'Verified by EventSphere admin · '+#temporals.format(i.verifiedAt,'dd MMM yyyy')}"></p>
+<a class="btn btn-outline-primary btn-sm" th:if="${i.website}" th:href="${i.website}" target="_blank" rel="noopener">Website</a>
+<a class="btn btn-outline-secondary btn-sm" th:href="@{/events(institution=${i.name})}">Events</a>
+</div></div></div>
+<div class="empty-state" th:if="${#lists.isEmpty(institutions)}"><h5>No institutions match</h5><p class="text-muted mb-0">Adjust your filters.</p></div>
+<nav class="mt-4" aria-label="Institution pages" th:if="${totalPages > 1}"><ul class="pagination justify-content-center">
+<li class="page-item" th:each="p:${#numbers.sequence(1,totalPages)}" th:classappend="${p==page}?'active'"><a class="page-link" th:href="@{/institutions(page=${p},search=${param.search},universityId=${param.universityId},state=${param.state},city=${param.city},type=${param.type},verified=${param.verified})}" th:text="${p}"></a></li>
+</ul></nav>
+</main></body></html>

@@ -1,16 +1,96 @@
-:root{--navy:#0b1739;--blue:#2563eb;--purple:#7c3aed;--ink:#172033;--muted:#64748b;--surface:#f5f7fb}
-*{box-sizing:border-box}body{margin:0;font-family:Inter,Segoe UI,sans-serif;color:var(--ink);background:var(--surface)}
-.navbar{background:linear-gradient(90deg,var(--navy),#162b64)!important;box-shadow:0 8px 24px #0b173933}
-.navbar-brand{font-weight:800}.hero{min-height:520px;background:linear-gradient(135deg,#0b1739ee,#3429a1cc),url('/images/campus.svg') center/cover;color:white}
-.hero h1{font-size:clamp(2.5rem,6vw,5rem);letter-spacing:-.05em}.hero-card{background:#ffffff12;border:1px solid #ffffff30;border-radius:24px;padding:2rem;backdrop-filter:blur(12px)}
-.btn-primary{background:var(--blue);border:0}.btn-gradient{background:linear-gradient(135deg,var(--blue),var(--purple));border:0;color:white}.btn-gradient:hover{color:white;transform:translateY(-1px)}
-.card{border:0;border-radius:18px;box-shadow:0 8px 30px #1e293b12}.event-card{transition:.2s}.event-card:hover{transform:translateY(-4px);box-shadow:0 14px 38px #1e293b22}
-.badge-level{background:#ede9fe;color:#6d28d9}.badge-category{background:#dbeafe;color:#1d4ed8}.text-muted{color:var(--muted)!important}
-.auth-page{min-height:100vh;background:linear-gradient(135deg,#eef2ff,#faf5ff)}.auth-card{max-width:470px;margin:auto}
-.sidebar{min-height:calc(100vh - 56px);background:var(--navy);color:white}.sidebar a{color:#cbd5e1;text-decoration:none;display:block;padding:.75rem 1rem;border-radius:10px}
-.sidebar a:hover{background:#ffffff12;color:white}.stat{border-left:4px solid var(--blue)}.table-wrap{overflow-x:auto}
-.progress{height:10px}.empty-state{border:2px dashed #cbd5e1;border-radius:16px;padding:3rem;text-align:center}
-.poster-placeholder{height:170px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:white;display:grid;place-items:center;font-size:2.5rem}
-.form-control,.form-select{border-radius:10px;padding:.7rem .8rem}.nav-tabs .nav-link.active{border-top:3px solid var(--purple)}
+:root{
+  --navy:#0b1739;--navy-2:#162b64;--blue:#2563eb;--violet:#7c3aed;--cyan:#06b6d4;
+  --ink:#172033;--muted:#64748b;--surface:#f5f7fb;--gold:#f59e0b;
+  --radius:18px;--shadow:0 8px 30px #1e293b14;--shadow-lg:0 18px 44px #1e293b24;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--surface)}
+a{transition:color .15s ease}
+:focus-visible{outline:3px solid #93c5fd;outline-offset:2px;border-radius:6px}
+
+/* ---------- Navigation ---------- */
+.navbar{background:linear-gradient(90deg,var(--navy),var(--navy-2))!important;box-shadow:0 8px 24px #0b173933;backdrop-filter:blur(10px)}
+.navbar-brand{font-weight:800;letter-spacing:-.02em}
+.navbar .nav-link{color:#e2e8f0!important;font-weight:600;font-size:.92rem;border-radius:10px;padding:.45rem .7rem!important}
+.navbar .nav-link:hover{background:#ffffff14;color:#fff!important}
+.navbar-cat{font-size:.82rem!important;opacity:.92}
+
+/* ---------- Hero ---------- */
+.hero{min-height:520px;color:#fff;position:relative;overflow:hidden;
+  background:linear-gradient(120deg,#0b1739,#1d2a6b 45%,#4c1d95 80%,#0e7490);background-size:220% 220%;animation:heroShift 16s ease infinite}
+.hero::before{content:"";position:absolute;inset:0;opacity:.16;
+  background-image:radial-gradient(#fff 1px,transparent 1px),radial-gradient(#67e8f9 1px,transparent 1px);
+  background-size:34px 34px,58px 58px;background-position:0 0,17px 29px}
+.hero .container{position:relative;z-index:1}
+@keyframes heroShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.hero h1{font-size:clamp(2.5rem,6vw,5rem);letter-spacing:-.05em}
+.hero-card{background:#ffffff14;border:1px solid #ffffff38;border-radius:24px;padding:2rem;backdrop-filter:blur(12px);box-shadow:var(--shadow-lg)}
+
+/* ---------- Buttons / badges / cards ---------- */
+.btn-primary{background:var(--blue);border:0}
+.btn-gradient{background:linear-gradient(135deg,var(--blue),var(--violet));border:0;color:#fff;box-shadow:0 6px 18px #2563eb40}
+.btn-gradient:hover{color:#fff;transform:translateY(-1px);box-shadow:0 10px 24px #7c3aed45}
+.card{border:0;border-radius:var(--radius);box-shadow:var(--shadow)}
+.event-card{transition:transform .2s ease,box-shadow .2s ease;overflow:hidden}
+.event-card:hover{transform:translateY(-5px);box-shadow:var(--shadow-lg)}
+.badge-level{background:#ede9fe;color:#6d28d9}
+.badge-category{background:#dbeafe;color:#1d4ed8}
+.badge-verified{background:linear-gradient(135deg,#059669,#10b981);color:#fff}
+.text-muted{color:var(--muted)!important}
+
+/* ---------- Category themes (data-category on poster/banner) ---------- */
+.poster-placeholder{height:170px;display:grid;place-items:center;font-size:2.5rem;color:#fff;font-weight:800;
+  background:linear-gradient(135deg,var(--blue),var(--violet))}
+.poster-placeholder[data-category="Technical"],.theme-banner[data-category="Technical"]{
+  background:linear-gradient(135deg,#0ea5e9,#2563eb 45%,#7c3aed)}
+.poster-placeholder[data-category="Technical"]{
+  background-image:radial-gradient(#ffffff30 1px,transparent 1px),linear-gradient(135deg,#0284c7,#2563eb 45%,#6d28d9);background-size:22px 22px,cover}
+.poster-placeholder[data-category="Hackathon"],.theme-banner[data-category="Hackathon"]{
+  background:linear-gradient(135deg,#0f172a,#3b0764 55%,#155e75)}
+.poster-placeholder[data-category="Hackathon"]{
+  background-image:repeating-linear-gradient(0deg,#22d3ee14 0 2px,transparent 2px 26px),repeating-linear-gradient(90deg,#a78bfa14 0 2px,transparent 2px 26px),linear-gradient(135deg,#0f172a,#3b0764 55%,#155e75)}
+.poster-placeholder[data-category="Cultural"],.theme-banner[data-category="Cultural"]{
+  background:linear-gradient(135deg,#ec4899,#f97316 55%,#f59e0b)}
+.poster-placeholder[data-category="Cultural"]{
+  background-image:radial-gradient(#ffffff2e 1.5px,transparent 1.5px),linear-gradient(135deg,#db2777,#ea580c 55%,#d97706);background-size:30px 30px,cover}
+.poster-placeholder[data-category="Sports"],.theme-banner[data-category="Sports"]{
+  background:linear-gradient(135deg,#16a34a,#ea580c 70%,#dc2626)}
+.poster-placeholder[data-category="Workshop"],.theme-banner[data-category="Workshop"]{
+  background:linear-gradient(135deg,#0d9488,#38bdf8)}
+.poster-placeholder[data-category="Entrepreneurship"],.theme-banner[data-category="Entrepreneurship"]{
+  background:linear-gradient(135deg,#1d4ed8,#7c3aed 60%,#f59e0b)}
+.theme-banner{border-radius:var(--radius);color:#fff;padding:2rem;box-shadow:var(--shadow);background:linear-gradient(135deg,var(--blue),var(--violet))}
+
+/* ---------- Pages / dashboards ---------- */
+.auth-page{min-height:100vh;background:linear-gradient(135deg,#eef2ff,#faf5ff)}
+.auth-card{max-width:470px;margin:auto}
+.sidebar{min-height:calc(100vh - 56px);background:linear-gradient(180deg,var(--navy),var(--navy-2));color:#fff}
+.sidebar a{color:#cbd5e1;text-decoration:none;display:block;padding:.75rem 1rem;border-radius:10px}
+.sidebar a:hover{background:#ffffff14;color:#fff}
+.stat{border-left:4px solid var(--blue)}
+.table-wrap{overflow-x:auto}
+.progress{height:10px}
+.empty-state{border:2px dashed #cbd5e1;border-radius:16px;padding:3rem;text-align:center;background:#fff8}
+.form-control,.form-select{border-radius:10px;padding:.7rem .8rem}
+.nav-tabs .nav-link.active{border-top:3px solid var(--violet)}
 footer{background:var(--navy);color:#cbd5e1}
-@media(max-width:768px){.sidebar{min-height:auto}.hero{min-height:430px}.hero h1{font-size:2.7rem}}
+.glass{background:#ffffffd9;backdrop-filter:blur(10px);border:1px solid #ffffff80}
+.verified-note{font-size:.82rem;color:#047857}
+
+/* ---------- Leaderboard ---------- */
+.lb-rank1{background:linear-gradient(135deg,#f59e0b,#f97316);color:#fff}
+.lb-rank2{background:linear-gradient(135deg,#94a3b8,#64748b);color:#fff}
+.lb-rank3{background:linear-gradient(135deg,#b45309,#92400e);color:#fff}
+
+/* ---------- Certificate ---------- */
+.cert-frame{border:2px solid #c7d2fe;border-radius:20px;background:linear-gradient(180deg,#ffffff,#eef2ff)}
+
+@media(max-width:768px){
+  .sidebar{min-height:auto}.hero{min-height:430px}.hero h1{font-size:2.7rem}
+  .navbar .nav-link{padding:.6rem .8rem!important}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .hero{animation:none}
+  .event-card:hover,.btn-gradient:hover{transform:none}
+}

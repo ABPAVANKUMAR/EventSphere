@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-13 — Premium multi-university experience
+
+- Design system: CSS variables, glass navbar, animated-gradient hero, category-themed
+  event banners/cards (Technical/Hackathon/Cultural/Sports/Workshop/Entrepreneurship via
+  `data-category`), verified badges, reduced-motion support. Role-aware dropdown navigation
+  for all four roles (incl. multi-role users) with category shortcuts.
+- University catalogue: 20 genuine Indian universities seeded idempotently
+  (`UniversityCatalogueInitializer`, `verified=false`, official websites; BCU/KSOU/JNTUK verified via web). New `University.state` (additive).
+  Enhanced `/universities` (search/state/affiliation counts) and new `/universities/{id}` profiles.
+- Institution directory: search + university/state/city/type/verified filters with pagination.
+- Institution verification workflow: `verifiedBy`/`verifiedAt` (additive), admin-only
+  `POST /admin/institutions/{id}/verify` with audit log; admin dashboard management table.
+  BGS College of Engineering and Technology exists unverified in the dev seed for demonstration;
+  in production the platform admin verifies the existing record via this workflow (no duplicate created).
+- Certificate Centre: `/student/certificates` aggregates all of a student's certificates
+  (any organizing institution). `Certificate.issuedBy` (additive, set on issuance).
+  QR codes (ZXing) on the public verification page and downloadable certificate.
+- Public `/leaderboard`: top students, colleges and universities by verified Campus XP (JPQL aggregates).
+- Explore Events: category/university/state filters, registration deadline and live seat counts.
+- Tests: 74 → 85, all passing (`mvn clean test`, `mvn clean package`).
+
 ## 2026-12-12 — Production stabilization (Cloudinary removal, approval source-of-truth, lifecycle, Railway)
 
 - **Removed Cloudinary entirely** (dependency, config, upload service). New
